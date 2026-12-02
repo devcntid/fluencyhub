@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Semua Program & Paket Kelas — English Ready",
   description:
-    "Pilih jalur belajar bahasa Inggris sesuai tujuanmu: Ready to Speak, Ready for Work, Ready to Go, atau Ready for the World.",
+    "Pilih jalur belajar bahasa Inggris sesuai programmu: ER 1 – Daily English Conversation, ER 2 – English for Work, atau ER 3 – English for Specific Purposes (ESP).",
 };
 
 export default async function AllProgramsPage() {
@@ -37,13 +37,13 @@ export default async function AllProgramsPage() {
         <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-12 sm:px-6 sm:py-14">
           <div className="max-w-2xl">
             <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-[#C2530A]">
-              Speak · Connect · Contribute
+              Tiga Program Utama English Ready
             </div>
             <h1 className="m-0 text-3xl font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[42px]">
-              Pilih Program Sesuai Tujuanmu
+              Pilih Program Sesuai Kebutuhanmu
             </h1>
             <p className="mt-2.5 mb-0 text-[16px] leading-relaxed text-[#4A5468]">
-              Tekan salah satu jalur di bawah untuk melihat alur cohort 6 minggu, silabus lengkap, dan paket kelas yang cocok, atau telusuri seluruh katalog kelas di bawah ini.
+              Pilih salah satu program di bawah untuk melihat rincian silabus 24 pertemuan, learning outcomes, dan paket kelas yang sesuai.
             </p>
           </div>
 

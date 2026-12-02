@@ -949,7 +949,7 @@ const PACKAGE_SCENARIO_BANK: Record<
         description:
           "Menjelaskan keputusan teknis, skalabilitas, dan trade-off sistem secara runtut kepada Engineering Manager asing.",
         initialAiPrompt:
-          "Thanks for joining the technical hiring round! Walk me through one system or feature you built recently—why did you choose that architecture, and what trade-offs did you accept?",
+          "Welcome to your speaking practice session! Read the prompt below carefully, take a deep breath, and share your thoughts clearly: Walk me through one system or feature you built recently—why did you choose that architecture, and what trade-offs did you accept?",
         followUpQuestions: [
           "Solid reasoning. What would break first if traffic suddenly grew 10x overnight, and how would you scale it?",
           "How did you collaborate with product and QA to ship it reliably?",

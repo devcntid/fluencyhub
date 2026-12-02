@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ProgramCohortShowcase } from "@/components/landing/ProgramCohortShowcase";
 import { PROGRAM_GOALS, getProgramGoal } from "@/lib/programs/catalog";
 import { getProgramPageData } from "@/lib/programs/page-data";
@@ -28,6 +28,9 @@ export default async function ProgramDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (slug === "ready-to-go") {
+    redirect("/programs/ready-for-the-world");
+  }
   const goal = getProgramGoal(slug);
   if (!goal) {
     notFound();

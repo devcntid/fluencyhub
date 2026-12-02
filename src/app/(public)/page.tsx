@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { FaqSection } from "@/components/landing/FaqSection";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { MethodSection } from "@/components/landing/MethodSection";
+import { PricingSection } from "@/components/landing/PricingSection";
 import { ProblemSection } from "@/components/landing/ProblemSection";
 import { ProgramAndCatalogSection } from "@/components/landing/ProgramAndCatalogSection";
 import { TeamsBannerSection } from "@/components/landing/TeamsBannerSection";
@@ -10,6 +11,7 @@ import { getLandingBundle } from "@/lib/landing";
 import { getProgramGoal } from "@/lib/programs/catalog";
 import { auth } from "@/lib/session";
 import { getLatestReadyCheckSummaryForUser } from "@/lib/db/speaking.queries";
+import { listEnrollmentsForUser } from "@/lib/db/enrollments.queries";
 
 export default async function LandingPage({
   searchParams,
@@ -25,12 +27,16 @@ export default async function LandingPage({
     redirect("/programs");
   }
 
-  const [{ settings, pains, methods, testimonials, faqs }, session] =
+  const [{ settings, pains, methods, courses, testimonials, faqs }, session] =
     await Promise.all([getLandingBundle(), auth()]);
 
   const userReadyCheck = session?.user?.id
     ? await getLatestReadyCheckSummaryForUser(Number(session.user.id))
     : null;
+
+  const enrolledCourseIds = session?.user?.id
+    ? (await listEnrollmentsForUser(Number(session.user.id))).map((e) => e.courseId)
+    : [];
 
   return (
     <main className="bg-[#FBF6F1] text-[#0B2559]">
@@ -43,6 +49,7 @@ export default async function LandingPage({
       <ProblemSection items={pains} settings={settings} />
       <MethodSection items={methods} imageUrl={settings.method_image_url ?? ""} />
       <ProgramAndCatalogSection />
+      <PricingSection courses={courses} enrolledCourseIds={enrolledCourseIds} />
       <TestimonialSection items={testimonials} />
       <TeamsBannerSection
         settings={settings}

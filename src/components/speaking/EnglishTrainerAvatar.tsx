@@ -73,17 +73,10 @@ export function EnglishTrainerAvatar({
     onPersonaChange?.(persona);
   };
 
-  const isRudy = selectedPersona === "rudy";
-
-  const trainerInfo = isRudy
-    ? {
-        name: "Coach Rudy",
-        title: "Senior Workplace Trainer · CELTA",
-      }
-    : {
-        name: "Coach Sarah",
-        title: "Executive & Global Coach · TESOL",
-      };
+  const trainerInfo = {
+    name: "Coach Jacko",
+    title: "Master Trainer & Lead Speaking Partner · English Ready",
+  };
 
   const statusMeta =
     state === "speaking"
@@ -142,43 +135,18 @@ export function EnglishTrainerAvatar({
           </div>
         </div>
 
-        {/* Right Controls: Voice Speed + Persona Switcher */}
+        {/* Right Controls: Voice Speed */}
         <div className="flex items-center gap-1.5 shrink-0">
           {onToggleVoiceRate && (
             <button
               type="button"
               onClick={onToggleVoiceRate}
               title="Ubah kecepatan bicara Coach"
-              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[10.5px] font-bold text-blue-100 transition hover:bg-white/15"
+              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-[10.5px] font-bold text-blue-100 transition hover:bg-white/15"
             >
-              {voiceRate < 0.9 ? "0.8x" : "1.0x"}
+              {voiceRate < 0.9 ? "Speed: 0.8x" : "Speed: 1.0x"}
             </button>
           )}
-
-          <div className="flex items-center rounded-xl border border-white/15 bg-white/8 p-0.5">
-            <button
-              type="button"
-              onClick={() => handleSwitchPersona("rudy")}
-              className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
-                selectedPersona === "rudy"
-                  ? "bg-[#F26A12] text-white shadow-xs"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              Rudy
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchPersona("sarah")}
-              className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
-                selectedPersona === "sarah"
-                  ? "bg-[#F26A12] text-white shadow-xs"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              Sarah
-            </button>
-          </div>
         </div>
       </div>
 
@@ -194,242 +162,44 @@ export function EnglishTrainerAvatar({
             />
           )}
 
-          {/* Avatar Portrait Ring */}
+          {/* Avatar Portrait Ring - Opsi A: 3D Pixar Animated Studio Circle */}
           <div
             className={`relative h-28 w-28 rounded-full p-1 transition-all duration-500 sm:h-36 sm:w-36 ${
               state === "speaking"
-                ? "ring-2 ring-[#F26A12] shadow-[0_0_28px_rgba(242,106,18,0.28)]"
+                ? "ring-2 ring-[#F26A12] shadow-[0_0_32px_rgba(242,106,18,0.45)]"
                 : state === "listening"
-                ? "ring-2 ring-emerald-400 shadow-[0_0_26px_rgba(52,211,153,0.25)]"
+                ? "ring-2 ring-emerald-400 shadow-[0_0_26px_rgba(52,211,153,0.3)]"
                 : state === "thinking"
-                ? "ring-2 ring-[#0073F5] shadow-[0_0_22px_rgba(0,115,245,0.25)]"
-                : "ring-1 ring-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
+                ? "ring-2 ring-[#0073F5] shadow-[0_0_22px_rgba(0,115,245,0.3)]"
+                : "ring-1 ring-white/25 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
             }`}
           >
-            <svg
-              viewBox="0 0 240 240"
-              className="h-full w-full overflow-hidden rounded-full bg-gradient-to-b from-[#173A7A] via-[#0E2758] to-[#081736]"
-            >
-              <defs>
-                <linearGradient id="sarahSkin" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#FFE7D6" />
-                  <stop offset="60%" stopColor="#F9CFB2" />
-                  <stop offset="100%" stopColor="#EAA988" />
-                </linearGradient>
-                <linearGradient id="rudySkin" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#FCE0CA" />
-                  <stop offset="60%" stopColor="#EFC4A4" />
-                  <stop offset="100%" stopColor="#D89D77" />
-                </linearGradient>
-                <linearGradient id="sarahHair" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#633924" />
-                  <stop offset="40%" stopColor="#4A2615" />
-                  <stop offset="100%" stopColor="#2D150B" />
-                </linearGradient>
-                <linearGradient id="rudyHair" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#303846" />
-                  <stop offset="50%" stopColor="#1E232D" />
-                  <stop offset="100%" stopColor="#10141B" />
-                </linearGradient>
-                <linearGradient id="suitGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#193874" />
-                  <stop offset="100%" stopColor="#0B1C3E" />
-                </linearGradient>
-                <linearGradient id="sarahBlazer" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#C2530A" />
-                  <stop offset="100%" stopColor="#8A3403" />
-                </linearGradient>
-                <linearGradient id="headsetGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#4B5563" />
-                  <stop offset="50%" stopColor="#1F2937" />
-                  <stop offset="100%" stopColor="#111827" />
-                </linearGradient>
-              </defs>
-
-              <circle cx="120" cy="120" r="112" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="2" />
-
-              <g
-                className={`character-body ${
-                  state === "speaking"
-                    ? "character-speaking"
-                    : state === "listening"
-                    ? "character-listening"
-                    : "character-idle"
+            <div className="relative h-full w-full overflow-hidden rounded-full bg-slate-900 shadow-inner">
+              {/* Real CapCut AI Lip-Sync Motion: Coach Jacko Speaks Naturally */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/trainer/coach_jacko_capcut_speaking.webp"
+                alt="Coach Jacko Speaking"
+                className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-300 ${
+                  state === "speaking" ? "opacity-100 scale-105" : "opacity-0 pointer-events-none"
                 }`}
-              >
-                {isRudy ? (
-                  <g>
-                    <path
-                      d="M 32 240 C 38 185, 78 165, 120 165 C 162 165, 202 185, 208 240 Z"
-                      fill="url(#suitGrad)"
-                      stroke="#08142B"
-                      strokeWidth="2.5"
-                    />
-                    <polygon points="120,165 98,188 120,208 142,188" fill="#FFFFFF" />
-                    <polygon points="116,192 124,192 127,240 120,240 113,240" fill="#F26A12" />
-                    <path d="M 68 182 L 102 215 L 94 240" fill="none" stroke="#254F9E" strokeWidth="3" strokeLinecap="round" />
-                    <path d="M 172 182 L 138 215 L 146 240" fill="none" stroke="#254F9E" strokeWidth="3" strokeLinecap="round" />
-                    <rect x="162" y="200" width="18" height="6" rx="2" fill="#F26A12" />
-                  </g>
-                ) : (
-                  <g>
-                    <path d="M 50 110 C 36 150, 40 210, 56 240 L 76 240 C 64 210, 60 160, 70 120 Z" fill="url(#sarahHair)" />
-                    <path d="M 190 110 C 204 150, 200 210, 184 240 L 164 240 C 176 210, 180 160, 170 120 Z" fill="url(#sarahHair)" />
-                    <path
-                      d="M 34 240 C 40 185, 78 165, 120 165 C 162 165, 200 185, 206 240 Z"
-                      fill="url(#sarahBlazer)"
-                      stroke="#5C2203"
-                      strokeWidth="2"
-                    />
-                    <polygon points="120,165 100,186 120,214 140,186" fill="#FBF6F1" />
-                    <path d="M 108 184 Q 120 198 132 184" fill="none" stroke="#FBBF24" strokeWidth="2" />
-                    <circle cx="120" cy="196" r="3" fill="#F59E0B" />
-                    <path d="M 72 180 L 105 218 L 98 240" fill="none" stroke="#E0681B" strokeWidth="3" strokeLinecap="round" />
-                    <path d="M 168 180 L 135 218 L 142 240" fill="none" stroke="#E0681B" strokeWidth="3" strokeLinecap="round" />
-                  </g>
-                )}
+              />
 
-                <rect
-                  x="106"
-                  y="136"
-                  width="28"
-                  height="34"
-                  rx="8"
-                  fill={isRudy ? "url(#rudySkin)" : "url(#sarahSkin)"}
-                />
-                <path d="M 106 148 Q 120 156 134 148 L 134 156 Q 120 164 106 156 Z" fill="rgba(0,0,0,0.12)" />
+              {/* Natural Idle Frame when Listening / Idle */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/trainer/coach_jacko_capcut_idle.jpg"
+                alt="Coach Jacko Idle"
+                className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-300 ${
+                  state !== "speaking" ? "opacity-100 scale-100" : "opacity-0 pointer-events-none"
+                }`}
+              />
 
-                <g className="character-head">
-                  <ellipse
-                    cx="120"
-                    cy="110"
-                    rx={isRudy ? 48 : 45}
-                    ry={isRudy ? 54 : 52}
-                    fill={isRudy ? "url(#rudySkin)" : "url(#sarahSkin)"}
-                  />
-                  <circle cx="88" cy="122" r="10" fill="#F43F5E" opacity={isRudy ? "0.08" : "0.18"} />
-                  <circle cx="152" cy="122" r="10" fill="#F43F5E" opacity={isRudy ? "0.08" : "0.18"} />
-
-                  {isRudy ? (
-                    <g>
-                      <path
-                        d="M 68 96 C 66 58, 98 42, 134 44 C 170 46, 174 74, 170 94 C 160 74, 132 62, 114 65 C 92 68, 76 80, 68 96 Z"
-                        fill="url(#rudyHair)"
-                      />
-                      <path d="M 72 94 L 72 118 L 76 118 L 76 98 Z" fill="#1E232D" />
-                      <path d="M 168 94 L 168 118 L 164 118 L 164 98 Z" fill="#1E232D" />
-                    </g>
-                  ) : (
-                    <g>
-                      <path
-                        d="M 62 104 C 58 54, 94 38, 140 40 C 180 42, 182 80, 176 106 C 168 76, 134 60, 114 62 C 90 64, 74 84, 62 104 Z"
-                        fill="url(#sarahHair)"
-                      />
-                      <path d="M 66 102 C 60 125, 64 150, 72 165 C 76 145, 74 125, 72 104 Z" fill="#3D1D0F" />
-                      <path d="M 174 102 C 180 125, 176 150, 168 165 C 164 145, 166 125, 168 104 Z" fill="#3D1D0F" />
-                      <path d="M 95 48 Q 124 50 148 58" fill="none" stroke="#8B4E31" strokeWidth="3.5" strokeLinecap="round" opacity="0.6" />
-                    </g>
-                  )}
-
-                  <g>
-                    <path
-                      d={
-                        state === "listening"
-                          ? "M 90 90 Q 102 86 114 91"
-                          : state === "thinking"
-                          ? "M 90 88 Q 102 91 114 93"
-                          : "M 90 90 Q 102 87 114 91"
-                      }
-                      stroke={isRudy ? "#111827" : "#381E12"}
-                      strokeWidth={isRudy ? "3" : "2.5"}
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                    <path
-                      d={
-                        state === "listening"
-                          ? "M 126 91 Q 138 86 150 90"
-                          : state === "thinking"
-                          ? "M 126 88 Q 138 85 150 88"
-                          : "M 126 91 Q 138 87 150 90"
-                      }
-                      stroke={isRudy ? "#111827" : "#381E12"}
-                      strokeWidth={isRudy ? "3" : "2.5"}
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                  </g>
-
-                  <g className="character-eyes">
-                    <g>
-                      <ellipse cx="102" cy="102" rx="6.5" ry="6.5" fill="#FFFFFF" />
-                      <ellipse cx="103" cy="102" rx="4" ry="4.2" fill={isRudy ? "#1E293B" : "#4A2810"} />
-                      <circle cx="104.5" cy="100.5" r="1.5" fill="#FFFFFF" />
-                      {!isRudy && <path d="M 94 99 Q 102 95 110 99" stroke="#1F2937" strokeWidth="2" fill="none" />}
-                    </g>
-                    <g>
-                      <ellipse cx="138" cy="102" rx="6.5" ry="6.5" fill="#FFFFFF" />
-                      <ellipse cx="139" cy="102" rx="4" ry="4.2" fill={isRudy ? "#1E293B" : "#4A2810"} />
-                      <circle cx="140.5" cy="100.5" r="1.5" fill="#FFFFFF" />
-                      {!isRudy && <path d="M 130 99 Q 138 95 146 99" stroke="#1F2937" strokeWidth="2" fill="none" />}
-                    </g>
-                  </g>
-
-                  {isRudy && (
-                    <g stroke="#1F2937" strokeWidth="2.2" fill="none">
-                      <rect x="88" y="93" width="26" height="19" rx="5" stroke="#334155" fill="rgba(255,255,255,0.14)" />
-                      <rect x="126" y="93" width="26" height="19" rx="5" stroke="#334155" fill="rgba(255,255,255,0.14)" />
-                      <line x1="114" y1="100" x2="126" y2="100" stroke="#334155" strokeWidth="2.5" />
-                      <line x1="82" y1="98" x2="88" y2="98" stroke="#334155" strokeWidth="2" />
-                      <line x1="152" y1="98" x2="158" y2="98" stroke="#334155" strokeWidth="2" />
-                    </g>
-                  )}
-
-                  {!isRudy && (
-                    <g>
-                      <circle cx="72" cy="120" r="3.5" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1" />
-                      <circle cx="168" cy="120" r="3.5" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1" />
-                    </g>
-                  )}
-
-                  <path d="M 120 104 L 118 119 L 124 119" stroke="#D97736" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.85" />
-
-                  {state === "speaking" ? (
-                    <g className="animated-speech-mouth">
-                      <path d="M 108 134 Q 120 148 132 134 Q 120 130 108 134 Z" fill="#881B1B" stroke="#5A0E0E" strokeWidth="1.8" />
-                      <path d="M 112 134 Q 120 138 128 134" fill="#FFFFFF" />
-                      <ellipse cx="120" cy="141" rx="4.5" ry="2.5" fill="#E15B5B" />
-                    </g>
-                  ) : state === "thinking" ? (
-                    <path d="M 112 136 Q 121 133 129 137" stroke="#8B3D1B" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-                  ) : (
-                    <path d="M 109 135 Q 120 144 131 135" stroke="#8B3D1B" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-                  )}
-                </g>
-
-                <g>
-                  <path d="M 64 110 C 62 58, 178 58, 176 110" fill="none" stroke="url(#headsetGrad)" strokeWidth="5.5" strokeLinecap="round" />
-                  <rect x="60" y="96" width="9" height="28" rx="4.5" fill="#1F2937" stroke="#374151" strokeWidth="1.5" />
-                  <rect x="171" y="96" width="9" height="28" rx="4.5" fill="#1F2937" stroke="#374151" strokeWidth="1.5" />
-                  <path d="M 66 116 Q 76 144 104 144" fill="none" stroke="#1F2937" strokeWidth="3.5" strokeLinecap="round" />
-                  <ellipse cx="106" cy="144" rx="5.5" ry="4" fill="#0F172A" />
-                  <circle
-                    cx="109"
-                    cy="144"
-                    r="2.5"
-                    fill={
-                      state === "speaking"
-                        ? "#F26A12"
-                        : state === "listening"
-                        ? "#10B981"
-                        : state === "thinking"
-                        ? "#3B82F6"
-                        : "#64748B"
-                    }
-                  />
-                </g>
-              </g>
-            </svg>
+              {/* Persona Verified Coach Badge */}
+              <div className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0073F5] border border-white text-[9px] font-black text-white shadow z-10">
+                ✓
+              </div>
+            </div>
           </div>
         </div>
 

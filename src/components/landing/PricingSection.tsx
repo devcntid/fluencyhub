@@ -28,35 +28,37 @@ export function PricingSection({
   const tierPackages = [
     {
       tierKey: "tier_bawah" as const,
-      name: "Ready Daily",
-      tagline: "Latihan Mandiri & AI Speaking Partner",
-      badgeText: "Paket Bawah",
-      subBadge: "Self-Paced AI",
+      code: "ER 1",
+      programSlug: "ready-to-speak",
+      name: "Daily English Conversation",
+      tagline: "Speak English confidently in everyday situations.",
+      subBadge: "Komunikasi Sehari-hari",
       price: bawahCourse ? Number(bawahCourse.price) : 99000,
       originalPrice: bawahCourse ? Number(bawahCourse.originalPrice || 199000) : 199000,
-      period: "/ bulan",
+      period: "/ 8 sesi latihan AI",
       slug: bawahCourse ? bawahCourse.slug : "ready-daily",
       courseId: bawahCourse?.id,
       isFeatured: false,
       partnerIcon: "Bot",
-      partnerBadge: "AI Speaking Partner 24/7",
-      partnerDesc: "Latihan bicara interaktif 24/7 dengan auto-scoring poin & feedback instan per sesi percakapan.",
+      partnerBadge: "8 Kali Sesi AI Speaking Partner",
+      partnerDesc: "Latihan bicara interaktif 24/7 dengan auto-scoring poin & feedback instan per sesi percakapan sehari-hari.",
       partnerBg: "bg-[#FBF6F1] border-[#E6DED4] text-[#0B2559]",
       features: [
-        "Akses penuh materi video modul pembelajaran 24/7",
-        "AI Speaking Partner 24/7 (latihan bicara kapan saja)",
-        "Auto-scoring poin & evaluasi kemampuan instan",
-        "Daily speaking challenge harian di platform",
+        "Kurikulum 24 topik percakapan harian (Daily Activities, Shopping, Travel, dll.)",
+        "8 kali sesi latihan bicara bersama AI Speaking Partner (Coach Jacko)",
+        "Auto-scoring kelancaran & evaluasi pelafalan/tata bahasa instan",
+        "Daily speaking challenge harian di platform English Ready",
         "Grup komunitas diskusi WhatsApp aktif",
-        "Pelacakan grafik Ready Points di dashboard progres",
+        "Pelacakan grafik Ready Points di dashboard kemajuan belajar",
       ],
     },
     {
       tierKey: "tier_menengah" as const,
-      name: "Cohort Ready for Work",
-      tagline: "6-Week Live Online Mentoring",
-      badgeText: "Paket Menengah",
-      subBadge: "Paling Diminati",
+      code: "ER 2",
+      programSlug: "ready-for-work",
+      name: "English for Work",
+      tagline: "Communicate professionally in the workplace.",
+      subBadge: "General Business English",
       price: menengahCourse ? Number(menengahCourse.price) : 1490000,
       originalPrice: menengahCourse ? Number(menengahCourse.originalPrice || 1990000) : 1990000,
       period: "/ program (6 minggu)",
@@ -64,43 +66,44 @@ export function PricingSection({
       courseId: menengahCourse?.id,
       isFeatured: true,
       partnerIcon: "Video",
-      partnerBadge: "Live Trainer Online (Zoom)",
-      partnerDesc: "Sesi intensif kelas kelompok online (maks. 12 orang) dengan interaksi dan koreksi langsung dari instruktur.",
+      partnerBadge: "Live Trainer Online (Cohort Zoom)",
+      partnerDesc: "Sesi intensif kelas kelompok online (maks. 12 peserta) dengan roleplay rapat, email bisnis, negosiasi, dan presentasi bersama instruktur.",
       partnerBg: "bg-orange-50/90 border-[#F26A12]/40 text-[#C2530A]",
       features: [
-        "Semua fasilitas Paket Bawah (Materi Video + AI Partner)",
-        "6 sesi live online mentoring (90 menit) via Zoom",
+        "Semua fasilitas materi modul pembelajaran video + AI Speaking Partner",
+        "6 sesi live online mentoring (90 menit) via Zoom bersama Professional Trainer",
         "Kelas kecil interaktif (maksimal 12 orang per kelompok)",
-        "Live feedback & koreksi aksen/grammar langsung dari trainer",
+        "Praktik 70% communicative: rapat kerja, negosiasi, email bisnis & presentasi",
         "Tes Baseline & Exit untuk mengukur kenaikan Ready Score",
-        "Ready Certificate resmi berbasis skor untuk profil LinkedIn",
+        "Ready Certificate resmi berbasis kompetensi kerja untuk profil LinkedIn",
         "Opsi cicilan 3x Rp 497.000 / bulan",
       ],
     },
     {
       tierKey: "tier_tinggi" as const,
-      name: "Ready Path Executive",
-      tagline: "Executive 1-on-1 Offline Mentoring",
-      badgeText: "Paket Tinggi",
-      subBadge: "Executive 1-on-1",
+      code: "ER 3",
+      programSlug: "ready-for-the-world",
+      name: "English for Specific Purposes (ESP)",
+      tagline: "Master English for your professional field.",
+      subBadge: "Industri & Okupasi",
       price: tinggiCourse ? Number(tinggiCourse.price) : 2690000,
       originalPrice: tinggiCourse ? Number(tinggiCourse.originalPrice || 3490000) : 3490000,
-      period: "/ program privat",
+      period: "/ program privat (6 minggu)",
       slug: tinggiCourse ? tinggiCourse.slug : "ready-path-executive",
       courseId: tinggiCourse?.id,
       isFeatured: false,
       partnerIcon: "MapPin",
-      partnerBadge: "Trainer Tatap Muka (Offline)",
-      partnerDesc: "Sesi privat 1-on-1 tatap muka langsung bersama trainer, dilengkapi fitur bebas menentukan titik lokasi pertemuan.",
+      partnerBadge: "Trainer Tatap Muka (Offline / Zoom)",
+      partnerDesc: "12 sesi bimbingan privat 1-on-1 tatap muka langsung (bebas tentukan lokasi: kafe/kantor/coworking) atau online khusus kebutuhan industri & profesimu.",
       partnerBg: "bg-amber-50/80 border-amber-200/80 text-amber-800",
       features: [
-        "Semua fasilitas Paket Menengah (Cohort + AI Speaking Partner)",
-        "4 sesi privat 1-on-1 (Online Zoom / Offline Tatap Muka) bersama Ready Coach",
-        "Fitur Atur Lokasi Temu (Coworking Space, Kafe, atau Kantor)",
+        "Kurikulum khusus disesuaikan bidang kerja spesifik (Hospitality, Tech, Law, Finance, dll.)",
+        "12 pertemuan privat 1-on-1 dalam 6 minggu (Offline Tatap Muka / Zoom)",
+        "Fitur Bebas Atur Titik Lokasi Temu (Coworking Space, Kafe, atau Kantor)",
         "Simulasi intensif wawancara kerja & pitch presentation personal",
-        "Review eksklusif dokumen (CV, resume, slide deck presentasi)",
-        "Akses konsultasi prioritas personal langsung dengan coach",
-        "Pendampingan intensif berorientasi target karier spesifik",
+        "Review eksklusif dokumen nyata (CV, proposal kerja, slide deck eksekutif)",
+        "Akses konsultasi prioritas personal langsung dengan Master Trainer",
+        "Executive Certificate of Completion English Ready",
       ],
     },
   ];
@@ -130,13 +133,13 @@ export function PricingSection({
         {/* Section Header */}
         <div className="mx-auto mb-12 max-w-2xl text-center">
           <div className="mb-3 text-[13px] font-bold uppercase tracking-[0.12em] text-[#C2530A]">
-            Pilihan Paket Program
+            Pilihan Program & Tingkat Kelas
           </div>
           <h2 className="mb-3.5 text-3xl font-extrabold tracking-[-0.02em] text-[#0B2559] sm:text-[38px]">
-            Investasi Terbaik untuk Kesiapan Bahasa Inggris Anda
+            Tiga Program Utama · Satu Tujuan Komunikasi
           </h2>
           <p className="text-sm leading-relaxed text-[#3D4760] sm:text-base">
-            Pilih metode pendampingan yang paling tepat: mulai dari latihan mandiri bersama AI 24/7 hingga bimbingan tatap muka (offline) langsung bersama trainer.
+            Learn English. Speak Confidently. Be Ready. Pilih tingkatan program pelatihan yang dirancang terstruktur mulai dari komunikasi harian, profesional kerja, hingga spesialisasi industri.
           </p>
         </div>
 
@@ -173,9 +176,9 @@ export function PricingSection({
 
                 <div className="p-7 sm:p-8 flex flex-col flex-1">
                   {/* Tier Badges */}
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <span className="rounded-lg border border-[#E6DED4] bg-[#FBF6F1] px-3 py-1 text-xs font-bold text-[#0B2559]">
-                      {pkg.badgeText}
+                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <span className="rounded-lg bg-[#0B2559] px-3 py-1 text-xs font-black tracking-wider text-white shadow-xs">
+                      {pkg.code}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -188,13 +191,17 @@ export function PricingSection({
                     </span>
                   </div>
 
-                  {/* Title & Tagline */}
-                  <h3 className="text-xl font-extrabold text-[#0B2559] mb-1">
-                    {pkg.name}
-                  </h3>
-                  <p className="text-xs text-zinc-500 mb-6 font-medium">
-                    {pkg.tagline}
-                  </p>
+                  {/* Title & Tagline with consistent vertical alignment */}
+                  <div className="min-h-[58px] flex items-center mb-1">
+                    <h3 className="text-xl sm:text-[22px] font-extrabold leading-snug text-[#0B2559]">
+                      {pkg.name}
+                    </h3>
+                  </div>
+                  <div className="min-h-[38px] flex items-start mb-6">
+                    <p className="text-xs text-zinc-500 font-medium italic leading-relaxed">
+                      &ldquo;{pkg.tagline}&rdquo;
+                    </p>
+                  </div>
 
                   {/* Pricing Box */}
                   <div className="mb-6 pb-6 border-b border-zinc-100">
@@ -270,7 +277,7 @@ export function PricingSection({
                             : "bg-[#0B2559] text-white hover:bg-[#133882]"
                         }`}
                       >
-                        <span>Pilih {pkg.badgeText}</span>
+                        <span>Pilih Program {pkg.code}</span>
                         <LandingIcon name="ArrowRight" size={14} color="#fff" />
                       </Link>
                     )}
@@ -281,7 +288,7 @@ export function PricingSection({
                       onClick={() => handleFilterTier(pkg.tierKey)}
                       className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DED4] px-4 py-2.5 text-xs font-semibold text-[#3D4760] transition hover:border-[#0B2559]/40 hover:bg-[#FBF6F1] hover:text-[#0B2559]"
                     >
-                      <span>Lihat {classCountInTier} Kelas di {pkg.badgeText}</span>
+                      <span>Lihat {classCountInTier} Kelas di {pkg.code}</span>
                       <LandingIcon name="ChevronDown" size={14} color="currentColor" />
                     </button>
                   </div>
@@ -301,20 +308,20 @@ export function PricingSection({
               <span>Katalog Kelas & Spesialisasi</span>
             </div>
             <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0B2559] mb-2">
-              Pilihan Kelas Sesuai Tingkatan Paket
+              Pilihan Kelas Sesuai Tingkatan Program
             </h3>
             <p className="text-xs sm:text-sm text-zinc-500">
-              Tekan tombol paket di bawah untuk menyaring kelas yang ingin kamu ikuti berdasarkan format bimbingan yang diinginkan.
+              Tekan tombol program di bawah untuk menyaring kelas yang ingin kamu ikuti berdasarkan tingkatan kurikulum English Ready.
             </p>
           </div>
 
           {/* Interactive Tier Filter Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mb-8">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 mb-8">
             {/* Filter All */}
             <button
               type="button"
               onClick={() => setSelectedTier("all")}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-2xs ${
+              className={`px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-2xs ${
                 selectedTier === "all"
                   ? "bg-[#0B2559] text-white shadow-md scale-102"
                   : "bg-white text-zinc-700 hover:bg-zinc-100 border border-zinc-200"
@@ -332,18 +339,17 @@ export function PricingSection({
               </span>
             </button>
 
-            {/* Filter Paket Bawah */}
+            {/* Filter ER 1 */}
             <button
               type="button"
               onClick={() => setSelectedTier("tier_bawah")}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-2xs ${
+              className={`px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-2xs ${
                 selectedTier === "tier_bawah"
                   ? "bg-amber-600 text-white shadow-md scale-102 ring-2 ring-amber-400/40"
                   : "bg-white text-zinc-700 hover:bg-amber-50 hover:text-amber-800 border border-zinc-200"
               }`}
             >
-              <span>🥉 Paket Bawah</span>
-              <span className="hidden sm:inline text-xs font-normal opacity-80">(AI Partner)</span>
+              <span>🥉 ER 1 · Daily Conversation</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
                   selectedTier === "tier_bawah"
@@ -355,18 +361,17 @@ export function PricingSection({
               </span>
             </button>
 
-            {/* Filter Paket Menengah */}
+            {/* Filter ER 2 */}
             <button
               type="button"
               onClick={() => setSelectedTier("tier_menengah")}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-2xs ${
+              className={`px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-2xs ${
                 selectedTier === "tier_menengah"
                   ? "bg-[#0073F5] text-white shadow-md scale-102 ring-2 ring-[#0073F5]/35"
                   : "bg-white text-zinc-700 hover:bg-[#F0F7FF] hover:text-[#0062D1] border border-zinc-200"
               }`}
             >
-              <span>🥈 Paket Menengah</span>
-              <span className="hidden sm:inline text-xs font-normal opacity-80">(Cohort Zoom)</span>
+              <span>🥈 ER 2 · English for Work</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
                   selectedTier === "tier_menengah"
@@ -378,18 +383,17 @@ export function PricingSection({
               </span>
             </button>
 
-            {/* Filter Paket Tinggi */}
+            {/* Filter ER 3 */}
             <button
               type="button"
               onClick={() => setSelectedTier("tier_tinggi")}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-2xs transition-all sm:text-sm ${
+              className={`flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold shadow-2xs transition-all sm:text-sm ${
                 selectedTier === "tier_tinggi"
                   ? "scale-102 bg-[#C2530A] text-white shadow-md ring-2 ring-[#F26A12]/40"
                   : "border border-[#E6DED4] bg-white text-[#0B2559] hover:border-[#C2530A]/40 hover:bg-[#FFF4EC]"
               }`}
             >
-              <span>🥇 Paket Tinggi</span>
-              <span className="hidden sm:inline text-xs font-normal opacity-80">(Executive Offline)</span>
+              <span>🥇 ER 3 · Specific Purposes</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                   selectedTier === "tier_tinggi"
@@ -411,18 +415,18 @@ export function PricingSection({
               <div>
                 <p className="text-xs font-extrabold text-[#0B2559]">
                   {selectedTier === "all" && "Menampilkan Semua Kelas di Platform English Ready"}
-                  {selectedTier === "tier_bawah" && "Fasilitas Paket Bawah: Akses Video Mandiri 24/7 + AI Speaking Partner Interaktif"}
-                  {selectedTier === "tier_menengah" && "Fasilitas Paket Menengah: Live Mentoring Zoom Interaktif 6 Minggu (Maks. 12 Murid)"}
-                  {selectedTier === "tier_tinggi" && "Fasilitas Paket Tinggi: Executive 1-on-1 Privat Offline Tatap Muka + Bebas Pilih Lokasi"}
+                  {selectedTier === "tier_bawah" && "ER 1 – Daily English Conversation: Komunikasi sehari-hari, speaking, listening, vocabulary, & pronunciation."}
+                  {selectedTier === "tier_menengah" && "ER 2 – English for Work: Komunikasi profesional di tempat kerja, email bisnis, meeting, & presentasi."}
+                  {selectedTier === "tier_tinggi" && "ER 3 – English for Specific Purposes (ESP): Bahasa Inggris sesuai industri, profesi, & kebutuhan pekerjaan spesifik."}
                 </p>
                 <p className="text-[11px] text-zinc-500">
                   {selectedTier === "all"
-                    ? "Kamu bisa memilih paket di tombol atas untuk menyaring kelas sesuai format bimbingan."
+                    ? "Kamu bisa memilih tombol program di atas untuk menyaring kelas sesuai tingkatan kurikulum English Ready."
                     : selectedTier === "tier_bawah"
-                    ? "Cocok bagi yang ingin fleksibilitas belajar kapan saja dengan evaluasi skor berbicara otomatis."
+                    ? "Target peserta: Pelajar, mahasiswa, karyawan, profesional, dan pembelajar umum (Speak English confidently in everyday situations)."
                     : selectedTier === "tier_menengah"
-                    ? "Rekomendasi terbaik bagi pencari kerja & profesional yang ingin bimbingan langsung dari instruktur."
-                    : "Eksklusif bagi eksekutif/leader yang membutuhkan bimbingan intensif tatap muka di kafe atau kantor."}
+                    ? "Target peserta: Karyawan, staf kantor, supervisor, manajer, jobseeker (Communicate professionally in the workplace)."
+                    : "Target peserta: Supervisors, managers, executives, dan profesional di bidang industri spesifik (Master English for your professional field)."}
                 </p>
               </div>
             </div>
@@ -477,10 +481,10 @@ export function PricingSection({
                           }`}
                         >
                           {isBawah
-                            ? "🥉 Paket Bawah"
+                            ? "🥉 ER 1 · Daily Conversation"
                             : isTinggi
-                            ? "🥇 Paket Tinggi"
-                            : "🥈 Paket Menengah"}
+                            ? "🥇 ER 3 · Specific Purposes"
+                            : "🥈 ER 2 · English for Work"}
                         </span>
 
                         {/* Level Badge */}
@@ -512,9 +516,9 @@ export function PricingSection({
                           />
                           <span>
                             {isBawah
-                              ? "🤖 AI Speaking Partner 24/7"
+                              ? "🤖 8 Kali Pertemuan AI"
                               : isTinggi
-                              ? "📍 Offline Tatap Muka 1-on-1"
+                              ? "📍 Offline 12 Pertemuan (6 Mgg)"
                               : "💻 Live Zoom Cohort"}
                           </span>
                         </span>

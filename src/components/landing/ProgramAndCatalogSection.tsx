@@ -3,7 +3,7 @@ import { PROGRAM_GOALS } from "@/lib/programs/catalog";
 
 export function ProgramGoalGrid() {
   return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {PROGRAM_GOALS.map((track) => (
         <Link
           key={track.slug}
@@ -59,7 +59,6 @@ export function ProgramAndCatalogSection() {
       {/* Program sesuai tujuanmu (Goal Selector Cards -> dedicated Screen 05 pages) */}
       <section className="border-y border-[#E6DED4] bg-white">
         <div
-          id="harga"
           className="mx-auto flex max-w-[1200px] scroll-mt-24 flex-col gap-8 px-4 py-14 sm:px-6 sm:py-[72px]"
         >
           <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">

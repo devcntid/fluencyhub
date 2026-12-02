@@ -1070,7 +1070,7 @@ export default function PrivateSessionsPage() {
                   {hasProOnline ? "Tersedia di Paket Tinggi" : "Belum Ada Kuota 1-on-1"}
                 </p>
                 <p className="text-[11px] text-blue-100/85 leading-relaxed">
-                  Upgrade ke Paket Tinggi (Ready Path Executive) untuk membuka 4 tiket sesi privat 1-on-1 per program.
+                  Upgrade ke Paket Tinggi (Ready Path Executive) untuk membuka 12 sesi privat 1-on-1 dalam 6 minggu per program.
                 </p>
               </div>
             )}

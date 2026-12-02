@@ -51,10 +51,10 @@ export default async function PublicCoursePage({
   const tierLabel =
     course.tierBadge ??
     (course.tier === "tier_bawah"
-      ? "Paket Bawah · AI Partner"
+      ? "ER 1 – Daily English Conversation"
       : course.tier === "tier_tinggi"
-      ? "Paket Tinggi · Executive 1-on-1"
-      : "Paket Menengah · Cohort Zoom");
+      ? "ER 3 – English for Specific Purposes (ESP)"
+      : "ER 2 – English for Work");
 
   const formatLabel =
     course.speakingPartnerType === "ai"

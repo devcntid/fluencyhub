@@ -110,6 +110,8 @@ export function AiSpeakingRoom({
     [packageGroups]
   );
 
+  const coachAudioRef = useRef<HTMLAudioElement | null>(null);
+
   function stopActiveRecognition(abort = false) {
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -127,6 +129,37 @@ export function AiSpeakingRoom({
   }
 
   function speakText(text: string, customRate?: number) {
+    if (typeof window === "undefined") return;
+
+    // Stop ongoing audio
+    if (coachAudioRef.current) {
+      coachAudioRef.current.pause();
+      coachAudioRef.current.currentTime = 0;
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    // If this is the universal greeting session, play the exact CapCut audio track for 100% sync
+    if (text.includes("Welcome to your speaking practice session") || text.includes("Coach Jacko")) {
+      const audio = new Audio("/images/trainer/coach_jacko_universal_greeting.mp4");
+      coachAudioRef.current = audio;
+      audio.onplay = () => setIsAiSpeaking(true);
+      audio.onended = () => setIsAiSpeaking(false);
+      audio.onerror = () => {
+        setIsAiSpeaking(false);
+        speakWithBrowserSynth(text, customRate);
+      };
+      audio.play().catch(() => {
+        speakWithBrowserSynth(text, customRate);
+      });
+      return;
+    }
+
+    speakWithBrowserSynth(text, customRate);
+  }
+
+  function speakWithBrowserSynth(text: string, customRate?: number) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -139,13 +172,9 @@ export function AiSpeakingRoom({
         voices.find(
           (v) =>
             v.lang.startsWith("en") &&
-            (trainerPersona === "sarah"
-              ? v.name.toLowerCase().includes("female") ||
-                v.name.toLowerCase().includes("samantha") ||
-                v.name.toLowerCase().includes("zira")
-              : v.name.toLowerCase().includes("male") ||
-                v.name.toLowerCase().includes("david") ||
-                v.name.toLowerCase().includes("george"))
+            (v.name.toLowerCase().includes("male") ||
+              v.name.toLowerCase().includes("david") ||
+              v.name.toLowerCase().includes("george"))
         ) || voices.find((v) => v.lang.startsWith("en"));
 
       if (enVoice) utterance.voice = enVoice;

@@ -362,24 +362,37 @@ export function ProgramCohortShowcase({
 
       {/* Weekly Roadmap Table (Screen 05 Lines 274-290) */}
       <section className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-12 sm:px-6">
-        <h3 className="m-0 text-[26px] font-extrabold tracking-[-0.02em] text-[#0B2559] sm:text-[30px]">
-          {goal.syllabusTitle}
-        </h3>
-        <div className="overflow-x-auto rounded-[20px] border border-[#E6DED4] bg-white">
-          <table className="w-full min-w-[680px] border-collapse text-left text-[15px]">
-            <thead>
-              <tr className="bg-[#F6F0E8] text-[#0B2559]">
-                <th className="px-4 py-3.5 font-extrabold">Minggu</th>
-                <th className="px-4 py-3.5 font-extrabold">Fokus</th>
-                <th className="px-4 py-3.5 font-extrabold">Live roleplay</th>
-                <th className="px-4 py-3.5 font-extrabold">Ukur</th>
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#C2530A]">
+              Kurikulum Resmi English Ready
+            </div>
+            <h3 className="m-0 text-[26px] font-extrabold tracking-[-0.02em] text-[#0B2559] sm:text-[30px]">
+              {goal.syllabusTitle}
+            </h3>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6DED4] bg-white px-3.5 py-1 text-xs font-bold text-[#0B2559]">
+            <span>24 Pertemuan</span>
+            <span className="text-zinc-400">·</span>
+            <span>70% Praktik / 30% Teori</span>
+          </span>
+        </div>
+
+        <div className="max-h-[580px] overflow-y-auto overflow-x-auto rounded-[20px] border border-[#E6DED4] bg-white shadow-2xs">
+          <table className="w-full min-w-[700px] border-collapse text-left text-[14.5px]">
+            <thead className="sticky top-0 z-10 bg-[#F6F0E8] text-[#0B2559] shadow-xs">
+              <tr>
+                <th className="px-4 py-3.5 font-extrabold whitespace-nowrap">Sesi</th>
+                <th className="px-4 py-3.5 font-extrabold">Topik & Materi Pembelajaran</th>
+                <th className="px-4 py-3.5 font-extrabold">Aktivitas Praktik (Speaking & Simulation)</th>
+                <th className="px-4 py-3.5 font-extrabold">Evaluasi & Capaian</th>
               </tr>
             </thead>
             <tbody>
               {goal.syllabus.map((row) => (
-                <tr key={row.week} className="border-t border-[#E6DED4]">
-                  <td className="px-4 py-3.5 font-bold text-[#0B2559]">{row.week}</td>
-                  <td className="px-4 py-3.5 text-[#3D4760]">{row.focus}</td>
+                <tr key={row.week} className="border-t border-[#E6DED4] hover:bg-[#FBF6F1]/50 transition-colors">
+                  <td className="px-4 py-3.5 font-bold text-[#0B2559] whitespace-nowrap">{row.week}</td>
+                  <td className="px-4 py-3.5 font-semibold text-[#0B2559]">{row.focus}</td>
                   <td className="px-4 py-3.5 text-[#3D4760]">{row.liveRoleplay}</td>
                   <td
                     className={`px-4 py-3.5 ${
@@ -511,10 +524,10 @@ export function ProgramCohortShowcase({
                       }`}
                     >
                       {isBawah
-                        ? "🥉 Paket Bawah"
+                        ? "🥉 ER 1 · Daily Conversation"
                         : isTinggi
-                        ? "🥇 Paket Tinggi"
-                        : "🥈 Paket Menengah"}
+                        ? "🥇 ER 3 · ESP Specialization"
+                        : "🥈 ER 2 · English for Work"}
                     </span>
                     {isTopMatch ? (
                       <span className="rounded-lg bg-[#C2530A] px-2.5 py-1 text-[10px] font-extrabold text-white shadow-xs">
@@ -546,9 +559,9 @@ export function ProgramCohortShowcase({
                       />
                       <span>
                         {isBawah
-                          ? "AI Speaking Partner 24/7"
+                          ? "8 Kali Pertemuan AI"
                           : isTinggi
-                          ? "Offline Tatap Muka 1-on-1"
+                          ? "Offline 12 Pertemuan (6 Minggu)"
                           : "Live Zoom Cohort"}
                       </span>
                     </span>

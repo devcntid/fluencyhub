@@ -7,23 +7,18 @@ export const PART1_GOAL_OPTIONS: Array<{
 }> = [
   {
     id: "ready-to-speak",
-    label: "Berani bicara di percakapan kerja sehari-hari",
-    hint: "Mengatasi rasa grogi dan membiasakan alur pikir bahasa Inggris",
+    label: "ER 1 – Daily English Conversation",
+    hint: "Komunikasi sehari-hari, membiasakan alur pikir dan keberanian bicara",
   },
   {
     id: "ready-for-work",
-    label: "Wawancara kerja, rapat global & presentasi kantor",
-    hint: "Fokus karier profesional, STAR interview, dan komunikasi tim",
-  },
-  {
-    id: "ready-to-go",
-    label: "Persiapan beasiswa, IELTS & kuliah luar negeri",
-    hint: "Latihan wawancara beasiswa dan diskusi akademik terstruktur",
+    label: "ER 2 – English for Work",
+    hint: "Wawancara kerja, rapat bisnis, email resmi, dan presentasi kantor",
   },
   {
     id: "ready-for-the-world",
-    label: "Memimpin rapat & kolaborasi lintas negara",
-    hint: "Nuansa eksekutif, negosiasi tingkat lanjut, dan kepemimpinan",
+    label: "ER 3 – English for Specific Purposes (ESP)",
+    hint: "Bahasa Inggris industri, profesi spesifik, dan kepemimpinan eksekutif",
   },
 ];
 

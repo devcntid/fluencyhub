@@ -230,25 +230,20 @@ export async function evaluateReadyCheckSubmission(
 
   // Program recommendation based on score + chosen goal
   let recommendedGoalSlug: ProgramGoalSlug = "ready-for-work";
-  let recommendedGoalTitle = "Ready for Work";
+  let recommendedGoalTitle = "ER 2 – English for Work";
   let recommendedDescription =
-    "Peserta dengan profil seperti kamu biasanya mulai di sini. Target: naik ke Ready to Connect dalam 6 minggu.";
+    "Peserta dengan profil seperti kamu biasanya mulai di sini. Target: siap wawancara, rapat, email, dan presentasi kerja dalam 6 minggu.";
 
-  if (payload.goal === "ready-to-go") {
-    recommendedGoalSlug = "ready-to-go";
-    recommendedGoalTitle = "Ready to Go";
-    recommendedDescription =
-      "Cocok untuk persiapan beasiswa, IELTS Speaking, dan wawancara universitas luar negeri dalam 6 minggu terstruktur.";
-  } else if (overallScore <= 40 || payload.goal === "ready-to-speak") {
+  if (overallScore <= 40 || payload.goal === "ready-to-speak") {
     recommendedGoalSlug = "ready-to-speak";
-    recommendedGoalTitle = "Ready to Speak";
+    recommendedGoalTitle = "ER 1 – Daily English Conversation";
     recommendedDescription =
       "Bangun refleks bicara dan keberanian un-mute setiap hari lewat latihan AI 24/7 sebelum masuk ke cohort intensif.";
   } else if (overallScore >= 81 || (payload.goal === "ready-for-the-world" && overallScore >= 61)) {
     recommendedGoalSlug = "ready-for-the-world";
-    recommendedGoalTitle = "Ready for the World";
+    recommendedGoalTitle = "ER 3 – English for Specific Purposes (ESP)";
     recommendedDescription =
-      "Skormu sudah siap untuk pendampingan eksekutif 1-on-1 dan komunikasi kepemimpinan lintas negara.";
+      "Skormu sudah siap untuk pendampingan eksekutif dan komunikasi spesifik industri/profesi tingkat lanjut.";
   }
 
   return {
