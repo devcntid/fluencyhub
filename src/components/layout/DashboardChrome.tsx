@@ -10,6 +10,7 @@ import { EnglishReadyLogo } from "@/components/brand/EnglishReadyLogo";
 export function DashboardChrome({
   user,
   unlockedExamCourseIds = [],
+  offlineCourseIds = [],
   liveZoomCourseIds = [],
   hasPrivateSessionAccess = false,
   defaultCourseId,
@@ -17,6 +18,7 @@ export function DashboardChrome({
 }: {
   user?: { name?: string | null; image?: string | null; role?: string | null };
   unlockedExamCourseIds?: number[];
+  offlineCourseIds?: number[];
   liveZoomCourseIds?: number[];
   hasPrivateSessionAccess?: boolean;
   defaultCourseId?: number;
@@ -70,16 +72,40 @@ export function DashboardChrome({
   const isExamUnlocked = effectiveCourseId
     ? unlockedExamCourseIds.includes(effectiveCourseId)
     : unlockedExamCourseIds.length > 0;
+  const isOfflineAllowed = effectiveCourseId
+    ? offlineCourseIds.includes(effectiveCourseId)
+    : offlineCourseIds.length > 0;
   const isLiveZoomAllowed = effectiveCourseId
     ? liveZoomCourseIds.includes(effectiveCourseId)
     : liveZoomCourseIds.length > 0;
 
   const classroomSubItems = [
-    { id: "videos", label: "Video Lessons", icon: "PlayCircle", href: `/dashboard/classroom?tab=videos${cParam}` },
-    ...(isLiveZoomAllowed
-      ? [{ id: "live", label: "Live Zoom", icon: "Video", href: `/dashboard/classroom?tab=live${cParam}` }]
-      : []),
-    { id: "resources", label: "Resources", icon: "BookOpen", href: `/dashboard/classroom?tab=resources${cParam}` },
+    {
+      id: "offline",
+      label: "Kelas Offline",
+      icon: "MapPin",
+      isLocked: !isOfflineAllowed,
+      href: `/dashboard/classroom?tab=offline${cParam}`,
+    },
+    {
+      id: "live",
+      label: "Live Zoom",
+      icon: "Video",
+      isLocked: !isLiveZoomAllowed,
+      href: `/dashboard/classroom?tab=live${cParam}`,
+    },
+    {
+      id: "videos",
+      label: "Video Lessons",
+      icon: "PlayCircle",
+      href: `/dashboard/classroom?tab=videos${cParam}`,
+    },
+    {
+      id: "resources",
+      label: "Resources",
+      icon: "BookOpen",
+      href: `/dashboard/classroom?tab=resources${cParam}`,
+    },
     {
       id: "exam",
       label: "Final Exam",

@@ -1,4 +1,5 @@
 import { ReadyCheckTrigger } from "@/components/landing/ReadyCheckTrigger";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 
 const SAMPLE_DIMENSIONS = [
   { label: "Kelancaran & keberanian", score: 44 },
@@ -60,7 +61,11 @@ export function HeroSection({
   return (
     <section className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-10 px-4 pb-16 pt-12 sm:px-6 lg:gap-12 lg:pb-16 lg:pt-[72px]">
       {/* Left Column */}
-      <div className="flex min-w-0 flex-[1_1_500px] flex-col gap-5">
+      <ScrollReveal
+        variant="slide-left"
+        immediate
+        className="flex min-w-0 flex-[1_1_500px] flex-col gap-5"
+      >
         <div className="text-[13px] font-bold uppercase tracking-[0.12em] text-[#C2530A] sm:text-[14px]">
           {eyebrow}
         </div>
@@ -91,12 +96,18 @@ export function HeroSection({
         <div className="mt-2 text-[18px] font-extrabold tracking-[-0.01em] text-[#0B2559]">
           {socialProof}
         </div>
-      </div>
+      </ScrollReveal>
 
       {/* Right Column: Dynamic Ready Check Card */}
+      <ScrollReveal
+        variant="tilt-up"
+        delay={140}
+        immediate
+        className="flex min-w-0 flex-[1_1_360px]"
+      >
       <div
         id="skor-kamu"
-        className="flex min-w-0 flex-[1_1_360px] flex-col gap-5 rounded-[24px] bg-white p-6 shadow-[0_1px_0_#E6DED4,0_12px_32px_rgba(11,37,89,0.08)] sm:p-7 scroll-mt-24 border border-[#E6DED4]/60"
+        className="flex w-full min-w-0 flex-col gap-5 rounded-[24px] bg-white p-6 shadow-[0_1px_0_#E6DED4,0_12px_32px_rgba(11,37,89,0.08)] sm:p-7 scroll-mt-24 border border-[#E6DED4]/60"
       >
         {userReadyCheck ? (
           /* CASE 1: User has completed Ready Check */
@@ -319,6 +330,7 @@ export function HeroSection({
           </>
         )}
       </div>
+      </ScrollReveal>
     </section>
   );
 }

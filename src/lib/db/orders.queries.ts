@@ -1,6 +1,7 @@
 import type { Order, OrderStatus } from "@/types/db";
 import { sql } from "./client";
 import { mapOrder } from "./mappers";
+import { ensureOrdersMultiPaidIndex } from "./staged-unlock.queries";
 
 export async function getOrderById(id: number): Promise<Order | null> {
   const rows = await sql`SELECT * FROM orders WHERE id = ${id}`;
@@ -78,7 +79,10 @@ export async function createOrder(data: {
   totalAmount: string;
   couponCode?: string | null;
   expiresAt?: Date | null;
+  notes?: string | null;
 }): Promise<Order> {
+  await ensureOrdersMultiPaidIndex();
+
   // Cegah bentrok idx_orders_user_course_active: update order pending sebelumnya untuk kursus ini
   await sql`
     UPDATE orders
@@ -93,11 +97,11 @@ export async function createOrder(data: {
   const rows = await sql`
     INSERT INTO orders (
       user_id, course_id, payment_method_id, order_number,
-      status, subtotal, admin_fee, discount_amount, total_amount, coupon_code, expires_at
+      status, subtotal, admin_fee, discount_amount, total_amount, coupon_code, expires_at, notes
     ) VALUES (
       ${data.userId}, ${data.courseId}, ${data.paymentMethodId}, ${data.orderNumber},
       'pending', ${data.subtotal}, ${data.adminFee}, ${data.discountAmount},
-      ${data.totalAmount}, ${data.couponCode ?? null}, ${expiresAt}
+      ${data.totalAmount}, ${data.couponCode ?? null}, ${expiresAt}, ${data.notes ?? null}
     )
     RETURNING *
   `;

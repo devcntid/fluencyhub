@@ -106,7 +106,7 @@ export interface Lesson {
   youtubeVideoId: string | null;
   liveClassUrl: string | null;
   liveClassDatetime: Date | null;
-  liveClassPlatform: "zoom" | "gmeet" | null;
+  liveClassPlatform: "zoom" | "gmeet" | "offline" | null;
   liveClassDurationMin: number | null;
   documentUrl: string | null;
   textContent: string | null;

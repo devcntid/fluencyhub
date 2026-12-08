@@ -9,7 +9,9 @@ export function ClassroomClientTabs({
   hasExam,
   isCertified,
   isExamUnlocked = false,
+  hasOfflineAccess = false,
   hasLiveZoom = true,
+  offlineCount,
   videosCount,
   liveCount,
   resourcesCount,
@@ -19,7 +21,9 @@ export function ClassroomClientTabs({
   hasExam?: boolean;
   isCertified?: boolean;
   isExamUnlocked?: boolean;
+  hasOfflineAccess?: boolean;
   hasLiveZoom?: boolean;
+  offlineCount?: number;
   videosCount?: number;
   liveCount?: number;
   resourcesCount?: number;
@@ -35,7 +39,26 @@ export function ClassroomClientTabs({
     icon: string;
     href: string;
     count?: number;
+    isLocked?: boolean;
   }[] = [
+    {
+      id: "offline",
+      label: "Kelas Offline",
+      shortLabel: "Offline",
+      icon: "MapPin",
+      href: `/dashboard/classroom?tab=offline${cParam}`,
+      count: hasOfflineAccess ? offlineCount : undefined,
+      isLocked: !hasOfflineAccess,
+    },
+    {
+      id: "live",
+      label: "Live Zoom",
+      shortLabel: "Live Zoom",
+      icon: "Video",
+      href: `/dashboard/classroom?tab=live${cParam}`,
+      count: hasLiveZoom ? liveCount : undefined,
+      isLocked: !hasLiveZoom,
+    },
     {
       id: "videos",
       label: "Video Lessons",
@@ -44,18 +67,6 @@ export function ClassroomClientTabs({
       href: `/dashboard/classroom?tab=videos${cParam}`,
       count: videosCount,
     },
-    ...(hasLiveZoom
-      ? [
-          {
-            id: "live",
-            label: "Live Zoom",
-            shortLabel: "Live Zoom",
-            icon: "Video",
-            href: `/dashboard/classroom?tab=live${cParam}`,
-            count: liveCount,
-          },
-        ]
-      : []),
     {
       id: "resources",
       label: "Resources",
@@ -73,7 +84,7 @@ export function ClassroomClientTabs({
     },
   ];
 
-  const mobileGridCols = tabs.length === 3 ? "grid-cols-3" : "grid-cols-2";
+  const mobileGridCols = "grid-cols-2";
 
   return (
     <nav
@@ -89,12 +100,22 @@ export function ClassroomClientTabs({
             className={`flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 ${
               isActive
                 ? "bg-[#0B2559] text-white shadow-sm"
+                : t.isLocked
+                ? "text-zinc-400 hover:text-[#0B2559] hover:bg-white/60"
                 : "text-zinc-600 hover:text-[#0B2559] hover:bg-white/80"
             }`}
           >
             <LandingIcon name={t.icon} size={15} color="currentColor" />
             <span className="sm:hidden">{t.shortLabel}</span>
             <span className="hidden sm:inline">{t.label}</span>
+            {t.isLocked && (
+              <LandingIcon
+                name="Lock"
+                size={12}
+                color="currentColor"
+                className={isActive ? "opacity-80" : "opacity-60"}
+              />
+            )}
             {typeof t.count === "number" && (
               <span
                 className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${

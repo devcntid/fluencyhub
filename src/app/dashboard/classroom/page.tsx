@@ -8,6 +8,8 @@ import {
   listCoursePlayerCurriculum,
   listUpcomingLiveClasses,
   listUpcomingLiveClassesForCourse,
+  listUpcomingOfflineClasses,
+  listUpcomingOfflineClassesForCourse,
 } from "@/lib/db/lessons.queries";
 import { listUserResources, listCourseResources } from "@/lib/db/resources.queries";
 import {
@@ -16,8 +18,15 @@ import {
   getExamSubmissionByCourse,
 } from "@/lib/db/exams.queries";
 import { getUserCertificateForCourse } from "@/lib/db/certificates.queries";
+import {
+  applyStageLocksToCurriculum,
+  getCourseStageAccessForUser,
+} from "@/lib/db/staged-unlock.queries";
+import type { CourseStageAccess } from "@/lib/courses/staged-unlock";
+import { getCourseDeliveryPair, isOfflineCourse } from "@/lib/courses/delivery-pricing";
 import { CourseVideoPlayer } from "@/components/dashboard/CourseVideoPlayer";
 import { LiveClassList } from "@/app/dashboard/live/LiveClassList";
+import { OfflineClassList } from "./OfflineClassList";
 import { ResourceList } from "@/app/dashboard/resources/ResourceList";
 import { ExamPortal } from "@/components/classroom/ExamPortal";
 import { ClassroomClientTabs } from "./ClassroomClientTabs";
@@ -40,9 +49,10 @@ export default async function ClassroomPage({
   const requestedCourseId =
     resolvedParams.c && resolvedParams.c !== "all" ? Number(resolvedParams.c) : null;
 
-  const [enrollments, upcomingLive, userResources] = await Promise.all([
+  const [enrollments, upcomingLive, upcomingOffline, userResources] = await Promise.all([
     listEnrollmentsForUser(userId),
     listUpcomingLiveClasses(userId),
+    listUpcomingOfflineClasses(userId),
     listUserResources(userId),
   ]);
 
@@ -136,13 +146,17 @@ export default async function ClassroomPage({
   let hasAnyExam = false;
 
   let courseUpcomingLive = upcomingLive;
+  let courseUpcomingOffline = upcomingOffline;
   let courseResources = userResources;
+  let stageAccessList: CourseStageAccess[] = [];
+  const isStaff = session.user.role === "admin" || session.user.role === "instructor";
 
   if (isInstructorPreview && previewCourse) {
-    const [cCurriculum, cExam, cLive, cRes] = await Promise.all([
+    const [cCurriculum, cExam, cLive, cOffline, cRes] = await Promise.all([
       listCoursePlayerCurriculum(previewCourse.id, null),
       getExamForCourse(previewCourse.id),
       listUpcomingLiveClassesForCourse(previewCourse.id),
+      listUpcomingOfflineClassesForCourse(previewCourse.id),
       listCourseResources(previewCourse.id),
     ]);
     curriculum = cCurriculum;
@@ -150,12 +164,25 @@ export default async function ClassroomPage({
     certificate = null;
     submission = null;
     courseUpcomingLive = cLive;
+    courseUpcomingOffline = cOffline;
     courseResources = cRes;
   } else if (isAll) {
     const allCurriculums = await Promise.all(
       enrollments.map(async (e) => {
         const cur = await listCoursePlayerCurriculum(e.courseId, userId);
-        return cur.map((sec) => ({
+        const totalVids = cur.reduce((acc, s) => acc + s.lessons.length, 0);
+        const stageAccess = await getCourseStageAccessForUser({
+          userId,
+          course: e.course,
+          totalLessons: totalVids,
+          isEnrolled: true,
+          isStaffPreview: isStaff,
+        });
+        if (stageAccess.isStaged) {
+          stageAccessList.push(stageAccess);
+        }
+        const gatedCur = applyStageLocksToCurriculum(cur, stageAccess);
+        return gatedCur.map((sec) => ({
           ...sec,
           courseId: e.courseId,
           courseTitle: e.course.title,
@@ -184,12 +211,14 @@ export default async function ClassroomPage({
     courseExamStatuses = enrollments.map((e, idx) => {
       const vLessons = allCurriculums[idx].flatMap((s) => s.lessons);
       const cLive = upcomingLive.filter((l) => l.courseId === e.courseId);
+      const cOffline = upcomingOffline.filter((l) => l.courseId === e.courseId);
       const cRes = userResources.filter((r) => r.courseId === e.courseId);
 
-      const total = vLessons.length + cLive.length + cRes.length;
+      const total = vLessons.length + cLive.length + cOffline.length + cRes.length;
       const done =
         vLessons.filter((l) => l.isCompleted).length +
         cLive.filter((l) => l.isCompleted).length +
+        cOffline.filter((l) => l.isCompleted).length +
         cRes.filter((r) => r.isCompleted).length;
       const isUnlocked =
         session.user.role === "admin" ||
@@ -217,6 +246,7 @@ export default async function ClassroomPage({
     hasAnyExam = courseExamStatuses.some((s) => s.hasExam);
 
     courseUpcomingLive = upcomingLive;
+    courseUpcomingOffline = upcomingOffline;
     courseResources = userResources;
   } else {
     const [cCurriculum, cExam, cCert] = await Promise.all([
@@ -224,7 +254,18 @@ export default async function ClassroomPage({
       getExamForCourse(course.id),
       getUserCertificateForCourse(userId, course.id),
     ]);
-    curriculum = cCurriculum;
+    const totalVids = cCurriculum.reduce((acc, s) => acc + s.lessons.length, 0);
+    const stageAccess = await getCourseStageAccessForUser({
+      userId,
+      course: selectedEnrollment.course,
+      totalLessons: totalVids,
+      isEnrolled: true,
+      isStaffPreview: isStaff,
+    });
+    if (stageAccess.isStaged) {
+      stageAccessList = [stageAccess];
+    }
+    curriculum = applyStageLocksToCurriculum(cCurriculum, stageAccess);
     exam = cExam;
     certificate = cCert;
     submission = exam
@@ -232,27 +273,43 @@ export default async function ClassroomPage({
       : await getExamSubmissionByCourse(course.id, userId);
 
     courseUpcomingLive = upcomingLive.filter((l) => l.courseId === course.id);
+    courseUpcomingOffline = upcomingOffline.filter((l) => l.courseId === course.id);
     courseResources = userResources.filter((r) => r.courseId === course.id);
   }
 
-  // Tier-based Live Zoom Entitlement
+  // Delivery-mode access (Kelas Offline vs Kelas Online / Live Zoom)
+  const hasOfflineAccess =
+    isInstructorPreview && previewCourse
+      ? isOfflineCourse(previewCourse) || courseUpcomingOffline.length > 0
+      : isAll
+      ? enrollments.some((e) => isOfflineCourse(e.course)) || courseUpcomingOffline.length > 0
+      : isOfflineCourse(selectedEnrollment.course) || courseUpcomingOffline.length > 0;
+
   const hasLiveZoomAccess =
     isInstructorPreview && previewCourse
-      ? previewCourse.tier !== "tier_bawah" || courseUpcomingLive.length > 0
+      ? !isOfflineCourse(previewCourse) || courseUpcomingLive.length > 0
       : isAll
-      ? enrollments.some((e) => e.course.tier !== "tier_bawah")
-      : selectedEnrollment.course.tier !== "tier_bawah";
+      ? enrollments.some((e) => !isOfflineCourse(e.course)) || courseUpcomingLive.length > 0
+      : !isOfflineCourse(selectedEnrollment.course) || courseUpcomingLive.length > 0;
+
+  const activeCourseDeliveryPair =
+    !isAll && !isInstructorPreview ? getCourseDeliveryPair(selectedEnrollment.course.slug) : null;
 
   // Progress computation
   const effectiveLiveForCourse = hasLiveZoomAccess ? courseUpcomingLive : [];
+  const effectiveOfflineForCourse = hasOfflineAccess ? courseUpcomingOffline : [];
   const videoLessons = curriculum.flatMap((s) => s.lessons);
   const totalLessons = isAll
     ? courseExamStatuses.reduce((acc, s) => acc + s.totalLessons, 0)
-    : videoLessons.length + effectiveLiveForCourse.length + courseResources.length;
+    : videoLessons.length +
+      effectiveLiveForCourse.length +
+      effectiveOfflineForCourse.length +
+      courseResources.length;
   const completedLessons = isAll
     ? courseExamStatuses.reduce((acc, s) => acc + s.completedLessons, 0)
     : videoLessons.filter((l) => l.isCompleted).length +
       effectiveLiveForCourse.filter((l) => l.isCompleted).length +
+      effectiveOfflineForCourse.filter((l) => l.isCompleted).length +
       courseResources.filter((r) => r.isCompleted).length;
   const progressPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
   const remainingItems = Math.max(0, totalLessons - completedLessons);
@@ -352,16 +409,22 @@ export default async function ClassroomPage({
 
               {/* Quick Content Summary Chips */}
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  <LandingIcon name="PlayCircle" size={13} color="#60A5FA" />
-                  {videoLessons.length} Video
-                </span>
+                {hasOfflineAccess && (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    <LandingIcon name="MapPin" size={13} color="#FDBA74" />
+                    {effectiveOfflineForCourse.length} Kelas Offline
+                  </span>
+                )}
                 {hasLiveZoomAccess && (
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
                     <LandingIcon name="Video" size={13} color="#FDBA74" />
                     {effectiveLiveForCourse.length} Live Zoom
                   </span>
                 )}
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
+                  <LandingIcon name="PlayCircle" size={13} color="#60A5FA" />
+                  {videoLessons.length} Video
+                </span>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
                   <LandingIcon name="BookOpen" size={13} color="#93C5FD" />
                   {courseResources.length} Materi
@@ -436,7 +499,9 @@ export default async function ClassroomPage({
               hasExam={isAll ? hasAnyExam : Boolean(exam && exam.content?.questionFileUrl)}
               isCertified={isAll ? hasAnyCert : Boolean(certificate)}
               isExamUnlocked={isExamUnlocked}
+              hasOfflineAccess={hasOfflineAccess}
               hasLiveZoom={hasLiveZoomAccess}
+              offlineCount={effectiveOfflineForCourse.length}
               videosCount={videoLessons.length}
               liveCount={effectiveLiveForCourse.length}
               resourcesCount={courseResources.length}
@@ -446,6 +511,79 @@ export default async function ClassroomPage({
 
         {/* 3. TAB CONTENT AREA */}
         <div>
+          {currentTab === "offline" && (
+            <div className="w-full space-y-5">
+              {!hasOfflineAccess ? (
+                <div className="rounded-2xl sm:rounded-3xl border border-[#E6DED4] bg-white p-6 sm:p-10 text-center max-w-2xl mx-auto shadow-xs space-y-4">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF4EC] border border-[#F26A12]/25 text-[#C2530A]">
+                    <LandingIcon name="MapPin" size={26} color="currentColor" />
+                  </div>
+                  <span className="inline-block px-3 py-1 rounded-full bg-[#FFF4EC] border border-[#F26A12]/25 text-[#C2530A] text-[10px] font-extrabold uppercase tracking-wider">
+                    Khusus Program Kelas Offline (Tatap Muka)
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-[#0B2559] font-[family-name:var(--font-heading)]">
+                    Jadwal Tatap Muka Offline Tidak Termasuk di Kelas Online Ini
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                    Kelas <strong className="text-[#0B2559]">{course.title}</strong> adalah program{" "}
+                    <strong className="text-[#0B2559]">Kelas Online</strong> dengan Live Zoom,
+                    Video Materi, dan AI Speaking Partner. Ingin belajar langsung tatap muka 24
+                    pertemuan bersama Coach di English Ready Hub? Pilih versi Kelas Offline.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <Link
+                      href={`/dashboard/classroom?tab=live&c=${isAll ? "all" : course.id}`}
+                      className="px-4 py-2.5 rounded-xl bg-[#0B2559] text-white text-xs font-extrabold hover:bg-[#133882] transition shadow-xs"
+                    >
+                      Buka Live Zoom (Kelas Online) &rarr;
+                    </Link>
+                    <Link
+                      href={
+                        activeCourseDeliveryPair
+                          ? `/courses/${activeCourseDeliveryPair.offlineSlug}`
+                          : "/#harga"
+                      }
+                      className="px-4 py-2.5 rounded-xl bg-[#F26A12] text-white text-xs font-extrabold hover:bg-[#D65507] transition shadow-xs"
+                    >
+                      Lihat Program Kelas Offline
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                    <div>
+                      <h2 className="text-lg sm:text-xl font-extrabold font-[family-name:var(--font-heading)] text-[#0B2559] tracking-tight">
+                        Jadwal Kelas Offline (Tatap Muka)
+                      </h2>
+                      <p className="text-xs text-zinc-500 mt-0.5">
+                        {isAll ? (
+                          <>
+                            Jadwal pertemuan tatap muka yang diatur langsung oleh instruktur di
+                            seluruh kelas offline aktifmu.
+                          </>
+                        ) : (
+                          <>
+                            Jadwal pertemuan tatap muka yang diatur langsung oleh instruktur untuk{" "}
+                            <strong className="text-[#0B2559]">{course.title}</strong>.
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <Suspense
+                    fallback={
+                      <div className="rounded-2xl border border-[#E6DED4] bg-white p-10 text-center text-xs font-semibold text-zinc-400">
+                        Memuat jadwal Kelas Offline...
+                      </div>
+                    }
+                  >
+                    <OfflineClassList offlineClasses={effectiveOfflineForCourse} />
+                  </Suspense>
+                </div>
+              )}
+            </div>
+          )}
           {currentTab === "videos" && (
             <div className="w-full">
               {curriculum.length === 0 ? (
@@ -478,6 +616,7 @@ export default async function ClassroomPage({
                   curriculum={curriculum}
                   overallProgress={{ total: totalLessons, completed: completedLessons }}
                   initialLessonId={resolvedParams.lesson ? Number(resolvedParams.lesson) : undefined}
+                  stageAccessList={stageAccessList}
                 />
               )}
             </div>
@@ -491,29 +630,30 @@ export default async function ClassroomPage({
                     <LandingIcon name="Lock" size={26} color="currentColor" />
                   </div>
                   <span className="inline-block px-3 py-1 rounded-full bg-[#FFF4EC] border border-[#F26A12]/25 text-[#C2530A] text-[10px] font-extrabold uppercase tracking-wider">
-                    Khusus Paket Menengah &amp; Tinggi
+                    Khusus Program Kelas Online
                   </span>
                   <h2 className="text-lg sm:text-xl font-extrabold text-[#0B2559] font-[family-name:var(--font-heading)]">
-                    Live Zoom Mentoring Tidak Termasuk di Paket Bawah
+                    Jadwal Live Zoom Khusus Program Kelas Online
                   </h2>
                   <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
-                    Kelas <strong className="text-[#0B2559]">{course.title}</strong> berfokus pada
-                    pembelajaran mandiri via Video Materi dan latihan bicara 24/7 bersama{" "}
-                    <strong className="text-[#0B2559]">AI Speaking Partner</strong>. Pilih kelas
-                    Paket Menengah/Tinggi atau upgrade untuk ikut Live Zoom interaktif.
+                    Kelas <strong className="text-[#0B2559]">{course.title}</strong> adalah program{" "}
+                    <strong className="text-[#0B2559]">Kelas Offline (Tatap Muka)</strong>. Kamu
+                    dapat mengatur pertemuan langsung di tab{" "}
+                    <strong className="text-[#0B2559]">Kelas Offline</strong>, atau tetap belajar
+                    lewat Video Materi, Resources, dan AI Speaking Partner 24/7.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <Link
+                      href={`/dashboard/classroom?tab=offline&c=${isAll ? "all" : course.id}`}
+                      className="px-4 py-2.5 rounded-xl bg-[#C2530A] text-white text-xs font-extrabold hover:bg-[#a84507] transition shadow-xs"
+                    >
+                      Buka Kelas Offline &rarr;
+                    </Link>
                     <Link
                       href="/dashboard/speaking"
                       className="px-4 py-2.5 rounded-xl bg-[#0B2559] text-white text-xs font-extrabold hover:bg-[#133882] transition shadow-xs"
                     >
                       Buka AI Speaking Partner &rarr;
-                    </Link>
-                    <Link
-                      href="/#harga"
-                      className="px-4 py-2.5 rounded-xl bg-[#F26A12] text-white text-xs font-extrabold hover:bg-[#D65507] transition shadow-xs"
-                    >
-                      Upgrade ke Paket Menengah
                     </Link>
                   </div>
                 </div>

@@ -1,4 +1,5 @@
 import type { LandingPainPoint } from "@/types/db";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 
 const MOCKUP_PAIN_POINTS = [
   {
@@ -49,26 +50,27 @@ export function ProblemSection({
       className="border-y border-[#E6DED4] bg-white scroll-mt-20"
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-14 sm:px-6 sm:py-16">
-        <div className="flex max-w-[760px] flex-col gap-2.5">
-          <h2 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[38px]">
-            {title}
-          </h2>
-          <p className="m-0 text-[16px] leading-[1.6] text-[#3D4760] sm:text-[18px]">
-            {subtitle}
-          </p>
-        </div>
+        <ScrollReveal variant="rise">
+          <div className="flex max-w-[760px] flex-col gap-2.5">
+            <h2 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[38px]">
+              {title}
+            </h2>
+            <p className="m-0 text-[16px] leading-[1.6] text-[#3D4760] sm:text-[18px]">
+              {subtitle}
+            </p>
+          </div>
+        </ScrollReveal>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {painPoints.map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-col gap-2.5 rounded-[20px] bg-[#FBF6F1] p-6 sm:p-7"
-            >
-              <h3 className="m-0 text-[20px] font-extrabold text-[#0B2559]">{p.title}</h3>
-              <p className="m-0 text-[15.5px] leading-[1.6] text-[#3D4760] sm:text-[16px]">
-                {p.description}
-              </p>
-            </div>
+          {painPoints.map((p, idx) => (
+            <ScrollReveal key={p.id} variant="tilt-up" delay={idx * 110} className="h-full">
+              <div className="flex h-full flex-col gap-2.5 rounded-[20px] bg-[#FBF6F1] p-6 sm:p-7">
+                <h3 className="m-0 text-[20px] font-extrabold text-[#0B2559]">{p.title}</h3>
+                <p className="m-0 text-[15.5px] leading-[1.6] text-[#3D4760] sm:text-[16px]">
+                  {p.description}
+                </p>
+              </div>
+            </ScrollReveal>
           ))}
         </div>
       </div>

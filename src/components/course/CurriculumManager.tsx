@@ -11,7 +11,15 @@ import type { InstructorSubmissionRow } from "@/components/instructor/Instructor
 import type { InstructorCurriculumSection } from "@/lib/db/lessons.queries";
 import type { Exam } from "@/types/db";
 
-function getLessonTypeStyle(type: string) {
+function getLessonTypeStyle(type: string, platform?: string | null) {
+  if (type === "live_class" && platform === "offline") {
+    return {
+      lbl: "Kelas Offline",
+      icon: "MapPin",
+      pill: "bg-[#FFF4EC] text-[#C2530A] border-[#F26A12]/35",
+      iconBg: "bg-[#FFF4EC] text-[#C2530A] border-[#F26A12]/30",
+    };
+  }
   if (type === "live_class") {
     return {
       lbl: "Live Zoom",
@@ -80,7 +88,12 @@ export function CurriculumManager({
   const videoCount = allLessons.filter(
     (l) => l.contentType === "youtube_video"
   ).length;
-  const liveCount = allLessons.filter((l) => l.contentType === "live_class").length;
+  const offlineCount = allLessons.filter(
+    (l) => l.contentType === "live_class" && l.liveClassPlatform === "offline"
+  ).length;
+  const liveCount = allLessons.filter(
+    (l) => l.contentType === "live_class" && l.liveClassPlatform !== "offline"
+  ).length;
   const docCount = allLessons.filter((l) => l.contentType === "document" || l.contentType === "text").length;
 
   const isPublished = selectedCourse?.status === "published";
@@ -140,12 +153,16 @@ export function CurriculumManager({
                   <span>{curriculum.length} Modul</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  <LandingIcon name="PlayCircle" size={12} color="#60A5FA" />
-                  <span>{videoCount} Video</span>
+                  <LandingIcon name="MapPin" size={12} color="#FDBA74" />
+                  <span>{offlineCount} Kelas Offline</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
                   <LandingIcon name="Video" size={12} color="#FDBA74" />
                   <span>{liveCount} Live Zoom</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
+                  <LandingIcon name="PlayCircle" size={12} color="#60A5FA" />
+                  <span>{videoCount} Video</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
                   <LandingIcon name="FileText" size={12} color="#93C5FD" />
@@ -373,7 +390,7 @@ export function CurriculumManager({
                           </div>
                         ) : (
                           sec.lessons.map((l, lIdx) => {
-                            const style = getLessonTypeStyle(l.contentType);
+                            const style = getLessonTypeStyle(l.contentType, l.liveClassPlatform);
                             return (
                               <div
                                 key={l.id}
@@ -420,6 +437,13 @@ export function CurriculumManager({
                                           WIB
                                         </span>
                                       )}
+                                      {l.contentType === "live_class" &&
+                                        l.liveClassPlatform === "offline" &&
+                                        l.textContent && (
+                                          <span className="text-[11px] font-semibold text-[#C2530A] truncate max-w-[260px]">
+                                            • 📍 {l.textContent}
+                                          </span>
+                                        )}
                                     </div>
                                   </div>
                                 </div>
@@ -439,6 +463,7 @@ export function CurriculumManager({
                                       liveClassDatetime: l.liveClassDatetime
                                         ? new Date(l.liveClassDatetime).toISOString()
                                         : null,
+                                      liveClassPlatform: l.liveClassPlatform,
                                       documentUrl: l.documentUrl,
                                       textContent: l.textContent,
                                       durationMinutes: l.durationMinutes ?? 0,

@@ -4,6 +4,7 @@ import { auth } from "@/lib/session";
 import { getUserById } from "@/lib/db/users.queries";
 import { listEnrollmentsForUser } from "@/lib/db/enrollments.queries";
 import { listCoursePlayerCurriculum } from "@/lib/db/lessons.queries";
+import { isOfflineCourse } from "@/lib/courses/delivery-pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   const unlockedExamCourseIds: number[] = [];
+  const offlineCourseIds: number[] = [];
   const liveZoomCourseIds: number[] = [];
   let hasPrivateSessionAccess = false;
   let defaultCourseId: number | undefined;
@@ -36,10 +38,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
     }
 
     for (const e of enrollments) {
-      if (e.course.tier !== "tier_bawah") {
+      const courseIsOffline = isOfflineCourse(e.course);
+      if (courseIsOffline) {
+        offlineCourseIds.push(e.courseId);
+      } else {
         liveZoomCourseIds.push(e.courseId);
       }
-      if (e.course.tier === "tier_tinggi" || e.course.speakingPartnerType === "trainer_offline") {
+      if (e.course.tier === "tier_tinggi" || courseIsOffline) {
         hasPrivateSessionAccess = true;
       }
 
@@ -60,6 +65,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <DashboardChrome
         user={user}
         unlockedExamCourseIds={unlockedExamCourseIds}
+        offlineCourseIds={offlineCourseIds}
         liveZoomCourseIds={liveZoomCourseIds}
         hasPrivateSessionAccess={hasPrivateSessionAccess}
         defaultCourseId={defaultCourseId}

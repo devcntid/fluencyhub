@@ -6,6 +6,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { LandingIcon } from "@/components/landing/LandingIcon";
 import { ProtectedVideoPlayer } from "@/components/video/ProtectedVideoPlayer";
+import { formatIdr } from "@/lib/utils/cn";
+import type { CourseStageAccess } from "@/lib/courses/staged-unlock";
 import type { PlayerSection, PlayerLesson } from "@/lib/db/lessons.queries";
 
 function getLessonMeta(contentType: string) {
@@ -50,11 +52,13 @@ export function CourseVideoPlayer({
   curriculum,
   overallProgress,
   initialLessonId,
+  stageAccessList = [],
 }: {
   course: { id: number; title: string; thumbnail_url?: string | null; thumbnailUrl?: string | null };
   curriculum: PlayerSection[];
   overallProgress?: { total: number; completed: number };
   initialLessonId?: number;
+  stageAccessList?: CourseStageAccess[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -80,6 +84,15 @@ export function CourseVideoPlayer({
   );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lockedPromptLesson, setLockedPromptLesson] = useState<PlayerLesson | null>(null);
+
+  const stageAccessByCourseId = useMemo(() => {
+    const map = new Map<number, CourseStageAccess>();
+    for (const item of stageAccessList) {
+      map.set(item.courseId, item);
+    }
+    return map;
+  }, [stageAccessList]);
 
   // Grid search, status filter & collapsed sections
   const [searchQuery, setSearchQuery] = useState("");
@@ -111,6 +124,18 @@ export function CourseVideoPlayer({
   }, []);
 
   function handleSelectLesson(lessonId: number) {
+    // Cek jika materi masih terkunci (akses bertahap per 8 pertemuan)
+    for (const sec of curriculum) {
+      const target = sec.lessons.find((l) => l.id === lessonId);
+      if (target) {
+        if (target.isLocked) {
+          setLockedPromptLesson(target);
+          return;
+        }
+        break;
+      }
+    }
+
     const wasAlreadyWatching = Boolean(activeLessonId);
     pendingScrollModeRef.current = wasAlreadyWatching ? "keep-in-view" : "force";
 
@@ -288,6 +313,98 @@ export function CourseVideoPlayer({
       })
       .filter((sec) => sec.lessons.length > 0);
   }, [curriculum, searchQuery, statusFilter]);
+
+  const lockedModal = (() => {
+    if (!lockedPromptLesson) return null;
+    const cid = lockedPromptLesson.courseId || course.id;
+    const stageInfo = stageAccessByCourseId.get(cid);
+    const nextStage = stageInfo?.nextStageNumber ?? lockedPromptLesson.requiredStage ?? 2;
+    const rangeStart = stageInfo?.nextRangeStart ?? (nextStage - 1) * 8 + 1;
+    const rangeEnd = stageInfo?.nextRangeEnd ?? nextStage * 8;
+    const price = stageInfo?.coursePrice ?? lockedPromptLesson.coursePrice ?? 99000;
+    const checkoutHref = `/checkout?courseId=${cid}&stage=${nextStage}`;
+
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2559]/60 p-4 backdrop-blur-xs"
+        onClick={() => setLockedPromptLesson(null)}
+      >
+        <div
+          className="relative w-full max-w-md rounded-3xl border border-[#E6DED4] bg-white p-6 shadow-2xl space-y-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FFF4EC] border border-[#F26A12]/30 text-[#C2530A]">
+              <LandingIcon name="Lock" size={24} color="currentColor" />
+            </div>
+            <button
+              type="button"
+              onClick={() => setLockedPromptLesson(null)}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 text-xs font-bold cursor-pointer"
+              aria-label="Tutup"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF4EC] border border-[#F26A12]/30 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#C2530A]">
+              🔒 Materi Tahap {lockedPromptLesson.requiredStage || nextStage}
+              {lockedPromptLesson.lessonOrderIndex
+                ? ` · Pertemuan ${String(lockedPromptLesson.lessonOrderIndex).padStart(2, "0")}`
+                : ""}
+            </span>
+            <h3 className="font-[family-name:var(--font-heading)] text-base sm:text-lg font-extrabold text-[#0B2559] leading-snug">
+              {lockedPromptLesson.title}
+            </h3>
+            <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+              Paket aktif kamu saat ini membuka{" "}
+              <strong>
+                Pertemuan 1–{stageInfo?.unlockedLessons ?? 8}
+              </strong>{" "}
+              (Tahap {stageInfo?.unlockedStages ?? 1}/{stageInfo?.totalStages ?? 3}). Buka{" "}
+              <strong>8 pertemuan berikutnya (Pertemuan {rangeStart}–{rangeEnd})</strong> untuk
+              melanjutkan ke materi ini.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-[#E6DED4] bg-[#FBF6F1] p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                Paket Tahap {nextStage} · 8 Pertemuan
+              </p>
+              <p className="text-sm font-extrabold text-[#0B2559]">
+                Pertemuan {rangeStart}–{rangeEnd}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-base font-extrabold text-[#C2530A]">{formatIdr(price)}</p>
+              <p className="text-[10px] font-medium text-zinc-500">Sekali bayar</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setLockedPromptLesson(null)}
+              className="sm:w-1/3 rounded-xl border border-[#E6DED4] bg-white hover:bg-[#FBF6F1] px-4 py-2.5 text-xs font-bold text-[#3D4760] transition cursor-pointer"
+            >
+              Nanti Dulu
+            </button>
+            <Link
+              href={checkoutHref}
+              className="sm:flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#F26A12] hover:bg-[#D65507] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition no-underline"
+            >
+              <LandingIcon name="Lock" size={13} color="#fff" />
+              <span>
+                Buka Pertemuan {rangeStart}–{rangeEnd} &rarr;
+              </span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  })();
 
   // ==================== PLAYER VIEW ====================
   if (activeLesson) {
@@ -490,6 +607,43 @@ export function CourseVideoPlayer({
                     </p>
                   </div>
                 </div>
+              ) : activeLesson.isLocked ? (
+                (() => {
+                  const cid = activeLesson.courseId || course.id;
+                  const stageInfo = stageAccessByCourseId.get(cid);
+                  const nextStage = stageInfo?.nextStageNumber ?? activeLesson.requiredStage ?? 2;
+                  const rangeStart = stageInfo?.nextRangeStart ?? (nextStage - 1) * 8 + 1;
+                  const rangeEnd = stageInfo?.nextRangeEnd ?? nextStage * 8;
+                  const price = stageInfo?.coursePrice ?? activeLesson.coursePrice ?? 99000;
+                  return (
+                    <div className="rounded-2xl border border-[#F26A12]/30 bg-gradient-to-br from-[#FFF8F3] via-white to-[#FBF6F1] p-6 sm:p-10 text-center space-y-4">
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF4EC] border border-[#F26A12]/30 text-[#C2530A]">
+                        <LandingIcon name="Lock" size={26} color="currentColor" />
+                      </div>
+                      <div className="space-y-1.5 max-w-md mx-auto">
+                        <span className="inline-block rounded-full bg-[#FFF4EC] border border-[#F26A12]/30 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#C2530A]">
+                          Terkunci · Tahap {activeLesson.requiredStage ?? nextStage}
+                        </span>
+                        <h3 className="font-[family-name:var(--font-heading)] text-base sm:text-lg font-extrabold text-[#0B2559]">
+                          Buka 8 Pertemuan Berikutnya untuk Akses Materi Ini
+                        </h3>
+                        <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                          Paket aktif kamu mencakup Pertemuan 1–{stageInfo?.unlockedLessons ?? 8}.
+                          Aktifkan Tahap {nextStage} (Pertemuan {rangeStart}–{rangeEnd}) hanya{" "}
+                          <strong>{formatIdr(price)}</strong>.
+                        </p>
+                      </div>
+                      <Link
+                        href={`/checkout?courseId=${cid}&stage=${nextStage}`}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F26A12] hover:bg-[#D65507] px-5 py-3 text-xs sm:text-sm font-extrabold text-white shadow-xs transition no-underline"
+                      >
+                        <span>
+                          Buka Pertemuan {rangeStart}–{rangeEnd} ({formatIdr(price)}) &rarr;
+                        </span>
+                      </Link>
+                    </div>
+                  );
+                })()
               ) : (
                 <ProtectedVideoPlayer
                   playbackKey={activeLesson.id}
@@ -505,7 +659,7 @@ export function CourseVideoPlayer({
                 <div className="grid grid-cols-2 sm:flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || Boolean(activeLesson.isLocked)}
                     onClick={handleToggleComplete}
                     className={`flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-white shadow-xs transition cursor-pointer disabled:opacity-50 ${
                       activeLesson.isCompleted
@@ -633,6 +787,7 @@ export function CourseVideoPlayer({
                     <div className="space-y-1">
                       {sec.lessons.map((l) => {
                         const isPlaying = l.id === activeLessonId;
+                        const isLocked = Boolean(l.isLocked);
                         const meta = getLessonMeta(l.contentType);
                         return (
                           <button
@@ -641,12 +796,18 @@ export function CourseVideoPlayer({
                             data-lesson-id={l.id}
                             onClick={() => handleSelectLesson(l.id)}
                             className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl text-left transition cursor-pointer border ${
-                              isPlaying
+                              isLocked
+                                ? "bg-zinc-50/80 border-transparent opacity-75 hover:opacity-100 hover:bg-[#FFF8F3] hover:border-[#F26A12]/30"
+                                : isPlaying
                                 ? "bg-white border-[#0073F5] shadow-2xs ring-1 ring-[#0073F5]/20"
                                 : "bg-transparent border-transparent hover:bg-white/80 hover:border-[#E6DED4]"
                             }`}
                           >
-                            {l.isCompleted ? (
+                            {isLocked ? (
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF4EC] text-[#C2530A] border border-[#F26A12]/30">
+                                <LandingIcon name="Lock" size={10} color="currentColor" />
+                              </span>
+                            ) : l.isCompleted ? (
                               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                                 <LandingIcon name="Check" size={11} color="currentColor" />
                               </span>
@@ -666,17 +827,29 @@ export function CourseVideoPlayer({
                             <div className="min-w-0 flex-1">
                               <span
                                 className={`block truncate text-xs font-bold ${
-                                  isPlaying ? "text-[#0062D1]" : "text-[#0B2559]"
+                                  isLocked
+                                    ? "text-zinc-500"
+                                    : isPlaying
+                                    ? "text-[#0062D1]"
+                                    : "text-[#0B2559]"
                                 }`}
                               >
                                 {l.title}
                               </span>
                               <span className="text-[10px] text-zinc-500 flex items-center gap-1 mt-0.5">
-                                <LandingIcon name={meta.icon} size={10} color="currentColor" />
-                                <span>
-                                  {meta.shortLabel}
-                                  {l.durationMinutes ? ` · ${l.durationMinutes} mnt` : ""}
-                                </span>
+                                {isLocked ? (
+                                  <span className="font-bold text-[#C2530A]">
+                                    🔒 Terkunci · Tahap {l.requiredStage ?? 2}
+                                  </span>
+                                ) : (
+                                  <>
+                                    <LandingIcon name={meta.icon} size={10} color="currentColor" />
+                                    <span>
+                                      {meta.shortLabel}
+                                      {l.durationMinutes ? ` · ${l.durationMinutes} mnt` : ""}
+                                    </span>
+                                  </>
+                                )}
                               </span>
                             </div>
                           </button>
@@ -689,6 +862,7 @@ export function CourseVideoPlayer({
             </aside>
           </div>
         </div>
+        {lockedModal}
       </div>
     );
   }
@@ -703,6 +877,120 @@ export function CourseVideoPlayer({
 
   return (
     <div className="w-full space-y-5">
+      {/* Staged 8-Session Access Banner (ER 1 Daily English Conversation) */}
+      {stageAccessList.map((st) => (
+        <div
+          key={st.courseId}
+          className={`rounded-2xl border p-4 sm:p-5 shadow-xs space-y-3.5 ${
+            st.isFullyUnlocked
+              ? "border-emerald-200 bg-gradient-to-r from-emerald-50/80 via-white to-emerald-50/40"
+              : "border-[#F26A12]/35 bg-gradient-to-r from-[#FFF8F3] via-white to-[#FBF6F1]"
+          }`}
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div className="flex items-start gap-3">
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-xs ${
+                  st.isFullyUnlocked
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#F26A12] text-white"
+                }`}
+              >
+                <LandingIcon
+                  name={st.isFullyUnlocked ? "CheckCircle" : "Lock"}
+                  size={20}
+                  color="#fff"
+                />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-[family-name:var(--font-heading)] text-sm sm:text-base font-extrabold text-[#0B2559]">
+                    {st.courseTitle} · Akses Bertahap per 8 Pertemuan
+                  </h3>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold border ${
+                      st.isFullyUnlocked
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                        : "bg-[#FFF4EC] text-[#C2530A] border-[#F26A12]/30"
+                    }`}
+                  >
+                    {st.unlockedLessons}/{st.totalLessons} Pertemuan Terbuka
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-600 mt-1 leading-relaxed">
+                  {st.isFullyUnlocked ? (
+                    <>
+                      Mantap! Seluruh <strong>{st.totalLessons} pertemuan</strong> (Tahap 1–{st.totalStages}) sudah terbuka penuh. Selesaikan semua materi untuk membuka Final Exam &amp; Sertifikat.
+                    </>
+                  ) : (
+                    <>
+                      Saat ini aktif di <strong>Tahap {st.unlockedStages}/{st.totalStages}</strong> (Pertemuan 1–{st.unlockedLessons}). Masih ada{" "}
+                      <strong>{st.lockedLessons} pertemuan terkunci</strong> — buka 8 pertemuan berikutnya kapan saja saat siap lanjut!
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {!st.isFullyUnlocked && st.nextStageNumber && st.nextRangeStart && st.nextRangeEnd && (
+              <Link
+                href={`/checkout?courseId=${st.courseId}&stage=${st.nextStageNumber}`}
+                className="w-full lg:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#F26A12] hover:bg-[#D65507] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition shrink-0 no-underline"
+              >
+                <LandingIcon name="Lock" size={13} color="#fff" />
+                <span>
+                  Buka Pertemuan {st.nextRangeStart}–{st.nextRangeEnd} ({formatIdr(st.coursePrice)}) &rarr;
+                </span>
+              </Link>
+            )}
+          </div>
+
+          {/* Stage Progress Pills (Tahap 1, Tahap 2, Tahap 3) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            {Array.from({ length: st.totalStages }).map((_, sIdx) => {
+              const stageNum = sIdx + 1;
+              const startP = sIdx * st.stageSize + 1;
+              const endP = Math.min(st.totalLessons, stageNum * st.stageSize);
+              const unlocked = stageNum <= st.unlockedStages;
+              const isNext = stageNum === st.nextStageNumber;
+
+              return (
+                <div
+                  key={stageNum}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                    unlocked
+                      ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                      : isNext
+                      ? "border-[#F26A12]/40 bg-[#FFF4EC]/80 text-[#0B2559]"
+                      : "border-[#E6DED4] bg-zinc-50/80 text-zinc-500"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-extrabold">
+                      {unlocked ? "✅" : "🔒"} Tahap {stageNum}
+                    </span>
+                    <span className="text-[11px] opacity-80 truncate">
+                      P{String(startP).padStart(2, "0")}–P{String(endP).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-extrabold shrink-0 ${
+                      unlocked
+                        ? "text-emerald-700"
+                        : isNext
+                        ? "text-[#C2530A]"
+                        : "text-zinc-400"
+                    }`}
+                  >
+                    {unlocked ? "Aktif" : isNext ? "Berikutnya" : "Terkunci"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+
       {/* 100% Completion Celebration Banner */}
       {is100Percent && (
         <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-emerald-50/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
@@ -908,6 +1196,7 @@ export function CourseVideoPlayer({
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 pt-3">
                       {sec.lessons.map((l, lIdx) => {
                         const isDone = l.isCompleted;
+                        const isLocked = Boolean(l.isLocked);
                         const meta = getLessonMeta(l.contentType);
                         const thumbUrl = l.courseThumbnail || course.thumbnailUrl || course.thumbnail_url;
 
@@ -917,7 +1206,9 @@ export function CourseVideoPlayer({
                             type="button"
                             onClick={() => handleSelectLesson(l.id)}
                             className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all duration-200 cursor-pointer bg-white hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#0B2559]/6 ${
-                              isDone
+                              isLocked
+                                ? "border-[#E6DED4] opacity-85 hover:opacity-100 hover:border-[#F26A12]/55"
+                                : isDone
                                 ? "border-emerald-200/90 hover:border-emerald-300"
                                 : "border-[#E6DED4] hover:border-[#0073F5]/45"
                             }`}
@@ -931,38 +1222,53 @@ export function CourseVideoPlayer({
                                   fill
                                   unoptimized
                                   priority={secIdx === 0 && lIdx === 0}
-                                  className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                                  className={`object-cover object-top transition-transform duration-500 group-hover:scale-105 ${
+                                    isLocked ? "grayscale-[45%] brightness-75" : ""
+                                  }`}
                                 />
                               ) : (
                                 <div className="absolute inset-0 bg-gradient-to-br from-[#0B2559] via-[#12367E] to-[#1A4B9E]" />
                               )}
 
                               {/* Clean editorial gradient scrim */}
-                              <div className="absolute inset-0 bg-gradient-to-t from-[#0B2559]/75 via-[#0B2559]/15 to-transparent transition-opacity group-hover:from-[#0B2559]/85" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-[#0B2559]/80 via-[#0B2559]/25 to-transparent transition-opacity group-hover:from-[#0B2559]/85" />
 
-                              {/* Centered Play / Content Button */}
+                              {/* Centered Play / Lock Button */}
                               <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-[#0B2559] shadow-lg transition-all duration-200 group-hover:scale-110 group-hover:bg-[#F26A12] group-hover:text-white">
-                                  <LandingIcon
-                                    name={meta.icon}
-                                    size={meta.icon === "Play" ? 17 : 18}
-                                    color="currentColor"
-                                  />
-                                </div>
+                                {isLocked ? (
+                                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0B2559]/90 text-white border border-white/25 shadow-lg transition-all duration-200 group-hover:scale-110 group-hover:bg-[#F26A12]">
+                                    <LandingIcon name="Lock" size={18} color="#fff" />
+                                  </div>
+                                ) : (
+                                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-[#0B2559] shadow-lg transition-all duration-200 group-hover:scale-110 group-hover:bg-[#F26A12] group-hover:text-white">
+                                    <LandingIcon
+                                      name={meta.icon}
+                                      size={meta.icon === "Play" ? 17 : 18}
+                                      color="currentColor"
+                                    />
+                                  </div>
+                                )}
                               </div>
 
-                              {/* Top-left Done Pill */}
-                              {isDone && (
+                              {/* Top-left Done or Locked Pill */}
+                              {isLocked ? (
+                                <div className="absolute left-2.5 top-2.5">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0B2559]/90 border border-white/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 shadow-xs backdrop-blur-xs">
+                                    <LandingIcon name="Lock" size={10} color="currentColor" />
+                                    <span>Tahap {l.requiredStage ?? 2}</span>
+                                  </span>
+                                </div>
+                              ) : isDone ? (
                                 <div className="absolute left-2.5 top-2.5">
                                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs backdrop-blur-xs">
                                     <LandingIcon name="Check" size={10} color="#fff" />
                                     <span>Selesai</span>
                                   </span>
                                 </div>
-                              )}
+                              ) : null}
 
                               {/* Top-right Free Pill */}
-                              {l.isFreePreview && (
+                              {!isLocked && l.isFreePreview && (
                                 <div className="absolute right-2.5 top-2.5">
                                   <span className="rounded-full bg-[#F26A12] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
                                     Gratis
@@ -982,23 +1288,49 @@ export function CourseVideoPlayer({
                             <div className="flex flex-1 flex-col p-3.5 sm:p-4 gap-2">
                               <div className="flex items-center justify-between gap-2">
                                 <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${meta.badgeClass}`}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                                    isLocked
+                                      ? "bg-[#FFF4EC] text-[#C2530A] border-[#F26A12]/30"
+                                      : meta.badgeClass
+                                  }`}
                                 >
-                                  <LandingIcon name={meta.icon} size={10} color="currentColor" />
-                                  <span>{meta.shortLabel}</span>
+                                  <LandingIcon
+                                    name={isLocked ? "Lock" : meta.icon}
+                                    size={10}
+                                    color="currentColor"
+                                  />
+                                  <span>{isLocked ? `Tahap ${l.requiredStage ?? 2}` : meta.shortLabel}</span>
                                 </span>
                                 <span className="text-[10px] font-bold text-zinc-400">
-                                  Materi {String(lIdx + 1).padStart(2, "0")}
+                                  Materi {String(l.lessonOrderIndex ?? lIdx + 1).padStart(2, "0")}
                                 </span>
                               </div>
 
-                              <h4 className="font-[family-name:var(--font-heading)] text-sm font-extrabold text-[#0B2559] group-hover:text-[#0062D1] transition-colors leading-snug line-clamp-2 flex-1">
+                              <h4
+                                className={`font-[family-name:var(--font-heading)] text-sm font-extrabold transition-colors leading-snug line-clamp-2 flex-1 ${
+                                  isLocked
+                                    ? "text-zinc-600 group-hover:text-[#C2530A]"
+                                    : "text-[#0B2559] group-hover:text-[#0062D1]"
+                                }`}
+                              >
                                 {l.title}
                               </h4>
 
                               <div className="pt-2.5 mt-auto border-t border-[#F3ECE4] flex items-center justify-between text-[11px] font-bold">
-                                <span className={isDone ? "text-emerald-700" : "text-[#0062D1]"}>
-                                  {isDone ? "Tonton Ulang" : "Mulai Belajar"}
+                                <span
+                                  className={
+                                    isLocked
+                                      ? "text-[#C2530A]"
+                                      : isDone
+                                      ? "text-emerald-700"
+                                      : "text-[#0062D1]"
+                                  }
+                                >
+                                  {isLocked
+                                    ? `Buka di Tahap ${l.requiredStage ?? 2}`
+                                    : isDone
+                                    ? "Tonton Ulang"
+                                    : "Mulai Belajar"}
                                 </span>
                                 <span className="text-zinc-400 group-hover:translate-x-0.5 group-hover:text-[#F26A12] transition-all">
                                   &rarr;
@@ -1016,6 +1348,7 @@ export function CourseVideoPlayer({
           })}
         </div>
       )}
+      {lockedModal}
     </div>
   );
 }

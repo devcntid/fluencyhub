@@ -16,7 +16,7 @@ const Schema = z.object({
   youtubeUrl: z.string().nullable().optional(),
   liveClassUrl: z.string().nullable().optional(),
   liveClassDatetime: z.string().nullable().optional(),
-  liveClassPlatform: z.enum(["zoom", "gmeet"]).nullable().optional(),
+  liveClassPlatform: z.enum(["zoom", "gmeet", "offline"]).nullable().optional(),
   documentUrl: z.string().nullable().optional(),
   textContent: z.string().nullable().optional(),
   durationMinutes: z.number().int().nonnegative().optional(),
@@ -32,25 +32,30 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: firstIssue }, { status: 422 });
   }
 
-  const { contentType, youtubeUrl, liveClassUrl, liveClassDatetime, documentUrl, textContent } = parsed.data;
+  const { contentType, youtubeUrl, liveClassUrl, liveClassDatetime, liveClassPlatform, documentUrl, textContent } = parsed.data;
+  const isOfflineClass = contentType === "live_class" && liveClassPlatform === "offline";
 
   if (contentType === "youtube_video") {
     if (!youtubeUrl || !youtubeUrl.trim()) {
       return NextResponse.json({ error: "YouTube video URL is required." }, { status: 422 });
     }
   } else if (contentType === "live_class") {
-    if (!liveClassUrl || !liveClassUrl.trim()) {
+    if (isOfflineClass) {
+      if (!textContent || !textContent.trim()) {
+        return NextResponse.json({ error: "Lokasi / alamat pertemuan Kelas Offline wajib diisi." }, { status: 422 });
+      }
+    } else if (!liveClassUrl || !liveClassUrl.trim()) {
       return NextResponse.json({ error: "Meeting room URL (Zoom / Google Meet) is required." }, { status: 422 });
     }
     if (!liveClassDatetime) {
-      return NextResponse.json({ error: "Session date and time are required for live classes." }, { status: 422 });
+      return NextResponse.json({ error: isOfflineClass ? "Tanggal dan jam pertemuan Kelas Offline wajib diisi." : "Session date and time are required for live classes." }, { status: 422 });
     }
     const startAt = new Date(liveClassDatetime);
     if (Number.isNaN(startAt.getTime())) {
-      return NextResponse.json({ error: "Format tanggal atau waktu kelas live tidak valid." }, { status: 422 });
+      return NextResponse.json({ error: isOfflineClass ? "Format tanggal atau waktu Kelas Offline tidak valid." : "Format tanggal atau waktu kelas live tidak valid." }, { status: 422 });
     }
     if (startAt.getTime() < Date.now() - 5 * 60000) {
-      return NextResponse.json({ error: "Waktu pelaksanaan kelas live tidak boleh di masa lalu." }, { status: 400 });
+      return NextResponse.json({ error: isOfflineClass ? "Waktu pelaksanaan Kelas Offline tidak boleh di masa lalu." : "Waktu pelaksanaan kelas live tidak boleh di masa lalu." }, { status: 400 });
     }
   } else if (contentType === "document") {
     if (!documentUrl || !documentUrl.trim()) {

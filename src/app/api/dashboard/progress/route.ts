@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/client";
 import { getEnrollment } from "@/lib/db/enrollments.queries";
+import { isLessonLockedForUser } from "@/lib/db/staged-unlock.queries";
 import { auth } from "@/lib/session";
 
 export async function POST(req: Request) {
@@ -23,6 +24,15 @@ export async function POST(req: Request) {
     const enrollment = await getEnrollment(userId, courseId);
     if (!enrollment) {
       return NextResponse.json({ error: "Forbidden: Not enrolled" }, { status: 403 });
+    }
+
+    // Cegah menandai selesai materi yang masih terkunci (staged unlock 8 pertemuan)
+    const lockCheck = await isLessonLockedForUser(userId, Number(courseId), Number(lessonId), session.user.role);
+    if (lockCheck.locked) {
+      return NextResponse.json(
+        { error: "Materi ini masih terkunci. Silakan buka paket 8 pertemuan tahap berikutnya terlebih dahulu." },
+        { status: 403 }
+      );
     }
 
     // Check if lesson is a live class that hasn't ended yet

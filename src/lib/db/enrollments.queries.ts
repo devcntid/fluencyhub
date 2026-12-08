@@ -34,6 +34,13 @@ export async function createEnrollment(data: {
   courseId: number;
   orderId: number;
 }): Promise<Enrollment> {
+  const existing = await sql`
+    SELECT id FROM enrollments
+    WHERE user_id = ${data.userId} AND course_id = ${data.courseId}
+    LIMIT 1
+  `;
+  const isNewEnrollment = existing.length === 0;
+
   const rows = await sql`
     INSERT INTO enrollments (user_id, course_id, order_id, status)
     VALUES (${data.userId}, ${data.courseId}, ${data.orderId}, 'active')
@@ -43,10 +50,12 @@ export async function createEnrollment(data: {
       updated_at = NOW()
     RETURNING *
   `;
-  await sql`
-    UPDATE courses SET enrollment_count = enrollment_count + 1, updated_at = NOW()
-    WHERE id = ${data.courseId}
-  `;
+  if (isNewEnrollment) {
+    await sql`
+      UPDATE courses SET enrollment_count = enrollment_count + 1, updated_at = NOW()
+      WHERE id = ${data.courseId}
+    `;
+  }
   return mapEnrollment(rows[0] as Record<string, unknown>);
 }
 

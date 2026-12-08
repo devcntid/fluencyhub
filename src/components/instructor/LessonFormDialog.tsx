@@ -3,15 +3,35 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminFormDialog } from "@/components/admin/AdminFormDialog";
+import { LocationMapPickerModal } from "@/components/instructor/LocationMapPickerModal";
 import { useToast } from "@/components/ui/NotificationProvider";
 import { PAKET_JAGO_LESSON_TEMPLATES } from "@/lib/curriculum/paket-jago-templates";
 
 const TYPES = [
+  { v: "offline_class", l: "📍 Kelas Offline" },
+  { v: "live_class", l: "💻 Live Zoom" },
   { v: "youtube_video", l: "YouTube" },
-  { v: "live_class", l: "Live Class" },
   { v: "document", l: "Document" },
   { v: "text", l: "Text" },
 ] as const;
+
+const OFFLINE_HUB_PRESETS = [
+  {
+    label: "Hub Menteng (Jakarta Pusat)",
+    address: "English Ready Learning Hub — Jl. H.O.S. Cokroaminoto No. 78, Menteng, Jakarta Pusat",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Menteng+Jakarta+Pusat",
+  },
+  {
+    label: "Hub Senopati (Jakarta Selatan)",
+    address: "Partner Coworking & Coffee Space — Jl. Senopati No. 45, Kebayoran Baru, Jakarta Selatan",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Jalan+Senopati+Jakarta+Selatan",
+  },
+  {
+    label: "Hub Dago (Bandung)",
+    address: "Dago Innovation & Training Hub — Jl. Ir. H. Juanda No. 112, Dago, Bandung",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Jalan+Ir+H+Juanda+Dago+Bandung",
+  },
+];
 
 type ContentType = (typeof TYPES)[number]["v"] | "exam";
 
@@ -19,10 +39,11 @@ export type LessonFormValue = {
   id?: number;
   sectionId: number;
   title: string;
-  contentType: ContentType;
+  contentType: "youtube_video" | "live_class" | "document" | "text" | "exam";
   youtubeUrl: string | null;
   liveClassUrl: string | null;
   liveClassDatetime: string | null;
+  liveClassPlatform?: "zoom" | "gmeet" | "offline" | null;
   documentUrl: string | null;
   textContent: string | null;
   durationMinutes: number;
@@ -64,6 +85,7 @@ export function LessonFormDialog({
   const [free, setFree] = useState(false);
   const [sortOrder, setSortOrder] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -117,7 +139,13 @@ export function LessonFormDialog({
   function fill(v?: LessonFormValue) {
     setTitle(v?.title ?? "");
     setSectionId(v?.sectionId ?? sections[0]?.id ?? 0);
-    setType(v?.contentType && v.contentType !== "exam" ? v.contentType : "youtube_video");
+    const resolvedType: ContentType =
+      v?.contentType === "live_class" && v?.liveClassPlatform === "offline"
+        ? "offline_class"
+        : v?.contentType && v.contentType !== "exam"
+        ? v.contentType
+        : "youtube_video";
+    setType(resolvedType);
     setUrl(v?.youtubeUrl || v?.liveClassUrl || v?.documentUrl || "");
 
     if (v?.liveClassDatetime) {
@@ -180,12 +208,21 @@ export function LessonFormDialog({
           errors.url = "Please enter a valid YouTube video URL (e.g. https://www.youtube.com/watch?v=...).";
         }
       }
-    } else if (type === "live_class") {
+    } else if (type === "live_class" || type === "offline_class") {
       const trimmedUrl = url.trim();
-      if (!trimmedUrl) {
-        errors.url = "Meeting room URL (Zoom / Google Meet) cannot be empty.";
-      } else if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) {
-        errors.url = "Meeting URL must start with https:// or http://";
+      if (type === "live_class") {
+        if (!trimmedUrl) {
+          errors.url = "Meeting room URL (Zoom / Google Meet) cannot be empty.";
+        } else if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) {
+          errors.url = "Meeting URL must start with https:// or http://";
+        }
+      } else {
+        if (!text.trim()) {
+          errors.text = "Lokasi / alamat pertemuan Kelas Offline wajib diisi.";
+        }
+        if (trimmedUrl && !trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) {
+          errors.url = "Link Google Maps harus diawali https:// atau http://";
+        }
       }
 
       if (!liveDate) {
@@ -231,7 +268,7 @@ export function LessonFormDialog({
       }
     }
 
-    if (type !== "live_class") {
+    if (type !== "live_class" && type !== "offline_class") {
       if (!dur || dur <= 0) {
         errors.dur = "Duration cannot be 0. Please enter estimated minutes (minimum 1 minute).";
       }
@@ -251,16 +288,20 @@ export function LessonFormDialog({
     setBusy(true);
     setError("");
 
+    const apiContentType = type === "offline_class" ? "live_class" : type;
     const body = {
       sectionId,
       title: trimmedTitle,
-      contentType: type,
+      contentType: apiContentType,
       youtubeUrl: type === "youtube_video" ? url.trim() || null : null,
-      liveClassUrl: type === "live_class" ? url.trim() || null : null,
+      liveClassUrl:
+        type === "live_class" || type === "offline_class" ? url.trim() || null : null,
       liveClassDatetime: liveDatetimeIso,
-      liveClassPlatform: type === "live_class" ? "zoom" : null,
+      liveClassPlatform:
+        type === "offline_class" ? "offline" : type === "live_class" ? "zoom" : null,
       documentUrl: type === "document" ? url.trim() || null : null,
-      textContent: type === "text" ? text.trim() || null : null,
+      textContent:
+        type === "text" || type === "offline_class" ? text.trim() || null : null,
       durationMinutes: finalDuration,
       isFreePreview: free,
       sortOrder: initial?.id ? sortOrder : undefined,
@@ -404,25 +445,97 @@ export function LessonFormDialog({
             </label>
           ) : null}
 
-          {type === "live_class" ? (
+          {type === "live_class" || type === "offline_class" ? (
             <>
-              <label>
-                <span className="label flex items-center justify-between">
-                  <span>Zoom / Google Meet URL <span className="text-red-500">*</span></span>
-                  {fieldErrors.url && (
-                    <span className="text-xs font-semibold text-red-500">{fieldErrors.url}</span>
-                  )}
-                </span>
-                <input
-                  className={`input ${fieldErrors.url ? "!border-red-500 !bg-red-50/20 ring-1 ring-red-500/30" : ""}`}
-                  value={url}
-                  onChange={(e) => {
-                    setUrl(e.target.value);
-                    clearFieldError("url");
-                  }}
-                  placeholder="https://zoom.us/j/... or https://meet.google.com/..."
-                />
-              </label>
+              {type === "offline_class" ? (
+                <>
+                  <div className="rounded-xl border border-[#F26A12]/25 bg-[#FFF4EC]/70 p-3 space-y-2">
+                    <span className="text-[11px] font-extrabold text-[#C2530A] block">
+                      📍 Pilih Cepat Lokasi English Ready Hub (Opsional)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {OFFLINE_HUB_PRESETS.map((hub) => (
+                        <button
+                          key={hub.label}
+                          type="button"
+                          onClick={() => {
+                            setText(hub.address);
+                            setUrl(hub.mapsUrl);
+                            clearFieldError("text");
+                            clearFieldError("url");
+                          }}
+                          className="rounded-lg border border-[#F26A12]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0B2559] hover:bg-[#FFF4EC] transition cursor-pointer"
+                        >
+                          {hub.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label>
+                    <span className="label flex items-center justify-between">
+                      <span>Lokasi / Alamat Tatap Muka <span className="text-red-500">*</span></span>
+                      {fieldErrors.text && (
+                        <span className="text-xs font-semibold text-red-500">{fieldErrors.text}</span>
+                      )}
+                    </span>
+                    <textarea
+                      className={`input min-h-20 ${fieldErrors.text ? "!border-red-500 !bg-red-50/20 ring-1 ring-red-500/30" : ""}`}
+                      value={text}
+                      placeholder="Contoh: English Ready Hub Menteng (Ruang 2B) — Jl. H.O.S. Cokroaminoto No. 78, Jakarta Pusat"
+                      onChange={(e) => {
+                        setText(e.target.value);
+                        clearFieldError("text");
+                      }}
+                    />
+                  </label>
+
+                  <div>
+                    <span className="label flex items-center justify-between">
+                      <span>Link Google Maps <span className="text-[11px] text-zinc-400 font-normal">(Opsional)</span></span>
+                      {fieldErrors.url && (
+                        <span className="text-xs font-semibold text-red-500">{fieldErrors.url}</span>
+                      )}
+                    </span>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        className={`input flex-1 ${fieldErrors.url ? "!border-red-500 !bg-red-50/20 ring-1 ring-red-500/30" : ""}`}
+                        value={url}
+                        onChange={(e) => {
+                          setUrl(e.target.value);
+                          clearFieldError("url");
+                        }}
+                        placeholder="Pilih dari peta atau tempel link Google Maps..."
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setMapPickerOpen(true)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#F26A12]/40 bg-[#FFF4EC] hover:bg-[#F26A12] hover:text-white px-3.5 py-2 text-xs font-extrabold text-[#C2530A] transition cursor-pointer shrink-0"
+                      >
+                        <span>🗺️ Pilih di Peta</span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <label>
+                  <span className="label flex items-center justify-between">
+                    <span>Zoom / Google Meet URL <span className="text-red-500">*</span></span>
+                    {fieldErrors.url && (
+                      <span className="text-xs font-semibold text-red-500">{fieldErrors.url}</span>
+                    )}
+                  </span>
+                  <input
+                    className={`input ${fieldErrors.url ? "!border-red-500 !bg-red-50/20 ring-1 ring-red-500/30" : ""}`}
+                    value={url}
+                    onChange={(e) => {
+                      setUrl(e.target.value);
+                      clearFieldError("url");
+                    }}
+                    placeholder="https://zoom.us/j/... or https://meet.google.com/..."
+                  />
+                </label>
+              )}
 
               <label>
                 <span className="label flex items-center justify-between">
@@ -602,7 +715,7 @@ export function LessonFormDialog({
             </div>
           ) : null}
 
-          {type !== "live_class" ? (
+          {type !== "live_class" && type !== "offline_class" ? (
             <label>
               <span className="label flex items-center justify-between">
                 <span>Duration (minutes) <span className="text-red-500">*</span></span>
@@ -671,6 +784,19 @@ export function LessonFormDialog({
           </button>
         </div>
       </AdminFormDialog>
+      <LocationMapPickerModal
+        open={mapPickerOpen}
+        initialUrl={url}
+        onClose={() => setMapPickerOpen(false)}
+        onSelectLocation={({ mapsUrl, address }) => {
+          setUrl(mapsUrl);
+          clearFieldError("url");
+          if (address && !text.trim()) {
+            setText(address);
+            clearFieldError("text");
+          }
+        }}
+      />
     </>
   );
 }

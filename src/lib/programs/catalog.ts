@@ -69,7 +69,7 @@ export const PROGRAM_GOALS: ProgramGoalSpec[] = [
         id: "daily-habit",
         label: "Daily Habit & AI Partner",
         shortDesc: "Biasakan otak merespons cepat dalam bahasa Inggris untuk percakapan harian.",
-        preferredSlugs: ["ready-daily", "ready-coach-1on1", "essential-skills-development"],
+        preferredSlugs: ["ready-daily", "daily-english-offline"],
         preferredCategoryIds: [2, 3],
         keywords: ["daily", "ai speaking", "essential", "grow"],
         supportVideos: [
@@ -83,7 +83,7 @@ export const PROGRAM_GOALS: ProgramGoalSpec[] = [
         id: "zero-to-confident",
         label: "Public Speaking Basics",
         shortDesc: "Mengatasi demam panggung dan berbicara lebih runtut di depan tim.",
-        preferredSlugs: ["public-speaking-english-zero-confident", "ready-daily"],
+        preferredSlugs: ["daily-english-offline", "ready-daily"],
         preferredCategoryIds: [3],
         keywords: ["public speaking", "confident", "grow your knowledge"],
         supportVideos: [
@@ -169,7 +169,7 @@ export const PROGRAM_GOALS: ProgramGoalSpec[] = [
         id: "interview-prep",
         label: "Interview Prep",
         shortDesc: "Wawancara HRD, user teknis, STAR stories, dan negosiasi tawaran kerja.",
-        preferredSlugs: ["cohort-ready-for-work", "ready-coach-1on1", "english-interview-prep-tech"],
+        preferredSlugs: ["cohort-ready-for-work", "english-for-work-offline"],
         preferredCategoryIds: [5, 2],
         keywords: ["interview", "cohort", "ready for work"],
         supportVideos: [
@@ -183,7 +183,7 @@ export const PROGRAM_GOALS: ProgramGoalSpec[] = [
         id: "business-english",
         label: "Business English",
         shortDesc: "Rapat lintas negara, negosiasi, menyampaikan keberatan dengan sopan, & email bisnis.",
-        preferredSlugs: ["business-english-masterclass", "cohort-ready-for-work", "professional-learning-development"],
+        preferredSlugs: ["english-for-work-offline", "cohort-ready-for-work"],
         preferredCategoryIds: [2, 3],
         keywords: ["business", "negotiation", "meeting", "cohort"],
         supportVideos: [
@@ -283,7 +283,7 @@ export const PROGRAM_GOALS: ProgramGoalSpec[] = [
         id: "executive-1on1",
         label: "Executive 1-on-1 Coaching",
         shortDesc: "Mentoring privat tatap muka (offline di kafe/coworking) atau Zoom sesuai jadwal sibukmu.",
-        preferredSlugs: ["ready-path-executive", "ready-coach-1on1", "ready-holiday-camp", "Leadership & Self-Development"],
+        preferredSlugs: ["ready-path-executive", "esp-offline"],
         preferredCategoryIds: [2, 3],
         keywords: ["executive", "offline", "leadership", "1-on-1"],
         supportVideos: [
@@ -297,7 +297,7 @@ export const PROGRAM_GOALS: ProgramGoalSpec[] = [
         id: "global-negotiation",
         label: "Global Pitch & Negotiation",
         shortDesc: "Presentasi investor/klien internasional dan memimpin diskusi antar negara.",
-        preferredSlugs: ["cohort-ready-for-the-world", "business-english-masterclass", "ready-holiday-camp", "ready-path-executive"],
+        preferredSlugs: ["esp-offline", "ready-path-executive"],
         preferredCategoryIds: [2, 5],
         keywords: ["negotiation", "business", "leadership", "interview"],
         supportVideos: [

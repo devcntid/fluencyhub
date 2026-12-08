@@ -5,6 +5,12 @@ import { getCourseBySlug } from "@/lib/db/courses.queries";
 import { getInstructorPublic } from "@/lib/db/users.queries";
 import { checkEnrollment } from "@/lib/db/enrollments.queries";
 import { getLatestReadyCheckSummaryForUser } from "@/lib/db/speaking.queries";
+import { getCourseStageAccessForUser } from "@/lib/db/staged-unlock.queries";
+import { isStagedEightSessionCourse } from "@/lib/courses/staged-unlock";
+import {
+  getCourseDeliveryPair,
+  resolveCoursePricingForMode,
+} from "@/lib/courses/delivery-pricing";
 import { auth } from "@/lib/session";
 import { formatIdr } from "@/lib/utils/cn";
 import { ProtectedVideoPlayer } from "@/components/video/ProtectedVideoPlayer";
@@ -34,6 +40,21 @@ export default async function PublicCoursePage({
       ])
     : [false, null];
 
+  const isStagedCourse = isStagedEightSessionCourse(course, lessonCount);
+  const stageAccess =
+    userId && isStagedCourse
+      ? await getCourseStageAccessForUser({
+          userId,
+          course,
+          totalLessons: lessonCount,
+          isEnrolled,
+          isStaffPreview: session?.user?.role === "admin" || session?.user?.role === "instructor",
+        })
+      : null;
+
+  const deliveryPair = getCourseDeliveryPair(course.slug);
+  const resolvedPricing = resolveCoursePricingForMode(course);
+  const deliveryMode = resolvedPricing.mode;
   const preview = curriculum.flatMap((s) => s.lessons).find((l) => l.previewVideoId);
   const checkoutPath = `/checkout?courseId=${course.id}`;
   let buyHref = `/auth/signin?callbackUrl=${encodeURIComponent(checkoutPath)}`;
@@ -56,15 +77,18 @@ export default async function PublicCoursePage({
       ? "ER 3 – English for Specific Purposes (ESP)"
       : "ER 2 – English for Work");
 
-  const formatLabel =
-    course.speakingPartnerType === "ai"
-      ? "AI Partner 24/7"
-      : course.speakingPartnerType === "trainer_offline"
-      ? "Offline 1-on-1"
-      : "Live Zoom";
+  const formatLabel = resolvedPricing.isFlagshipDualMode
+    ? deliveryMode === "offline"
+      ? "Offline Tatap Muka"
+      : "Online Interaktif"
+    : course.speakingPartnerType === "ai"
+    ? "AI Partner 24/7"
+    : course.speakingPartnerType === "trainer_offline"
+    ? "Offline 1-on-1"
+    : "Live Zoom";
 
-  const priceNum = Number(course.price);
-  const origNum = course.originalPrice ? Number(course.originalPrice) : null;
+  const priceNum = resolvedPricing.price;
+  const origNum = resolvedPricing.originalPrice;
 
   return (
     <main className="bg-[#FBF6F1] pb-28 text-[#0B2559] md:pb-16">
@@ -176,9 +200,38 @@ export default async function PublicCoursePage({
         {/* Right Sticky Pricing Card */}
         <aside className="flex w-full min-w-0 flex-col gap-4 rounded-[24px] border border-[#E6DED4]/80 bg-white p-6 shadow-[0_1px_0_#E6DED4,0_12px_32px_rgba(11,37,89,0.08)] sm:p-7 lg:sticky lg:top-24">
           <div className="text-xs font-bold uppercase tracking-wider text-[#C2530A]">{tierLabel}</div>
+
+          {/* Toggle Online / Offline antar kelas terpisah di database */}
+          {deliveryPair && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E6DED4] bg-[#FBF6F1] p-1">
+              <Link
+                href={`/courses/${deliveryPair.onlineSlug}`}
+                className={`rounded-lg px-3 py-2 text-center text-xs font-extrabold no-underline transition ${
+                  deliveryMode === "online"
+                    ? "bg-[#0B2559] text-white shadow-xs"
+                    : "text-[#3D4760] hover:bg-white"
+                }`}
+              >
+                💻 Online
+              </Link>
+              <Link
+                href={`/courses/${deliveryPair.offlineSlug}`}
+                className={`rounded-lg px-3 py-2 text-center text-xs font-extrabold no-underline transition ${
+                  deliveryMode === "offline"
+                    ? "bg-[#C2530A] text-white shadow-xs"
+                    : "text-[#3D4760] hover:bg-white"
+                }`}
+              >
+                📍 Offline
+              </Link>
+            </div>
+          )}
+
           {isEnrolled ? (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700">
-              Kamu sudah terdaftar di kelas ini
+              {stageAccess?.isStaged
+                ? `Terdaftar · Terbuka ${stageAccess.unlockedLessons}/${stageAccess.totalLessons} Pertemuan (Tahap ${stageAccess.unlockedStages}/${stageAccess.totalStages})`
+                : "Kamu sudah terdaftar di kelas ini"}
             </div>
           ) : (
             <>
@@ -186,17 +239,22 @@ export default async function PublicCoursePage({
                 <div className="whitespace-nowrap text-[28px] font-extrabold leading-tight tracking-tight text-[#0B2559] sm:text-[32px] tabular-nums">
                   {course.isFree ? "Gratis" : formatIdr(priceNum)}
                 </div>
+                {resolvedPricing.isFlagshipDualMode && (
+                  <span className="text-xs font-bold text-[#4A5468]">
+                    / 24 pertemuan ({deliveryMode === "offline" ? "Offline" : "Online"})
+                  </span>
+                )}
                 {origNum && origNum > priceNum && (
                   <div className="whitespace-nowrap text-sm font-medium text-[#4A5468] line-through sm:text-base tabular-nums">
                     {formatIdr(origNum)}
                   </div>
                 )}
               </div>
-              {origNum && origNum > priceNum && (
+              {origNum && origNum > priceNum ? (
                 <div className="text-sm font-bold text-[#C2530A]">
-                  Hemat {formatIdr(origNum - priceNum)} · Akses Seumur Hidup
+                  Hemat {formatIdr(origNum - priceNum)} · {resolvedPricing.isFlagshipDualMode ? resolvedPricing.modeLabel : "Akses Seumur Hidup"}
                 </div>
-              )}
+              ) : null}
             </>
           )}
 
@@ -209,11 +267,24 @@ export default async function PublicCoursePage({
             }`}
           >
             {!session?.user
-              ? "Daftar & Beli Sekarang"
+              ? isStagedCourse
+                ? "Daftar & Buka 8 Pertemuan Pertama"
+                : "Daftar & Beli Sekarang"
               : isEnrolled
               ? "Lanjut Belajar di Classroom →"
+              : isStagedCourse
+              ? "Buka Tahap 1 (Pertemuan 1–8)"
               : "Daftar Program Ini"}
           </Link>
+
+          {isEnrolled && stageAccess?.isStaged && !stageAccess.isFullyUnlocked && stageAccess.nextStageNumber && (
+            <Link
+              href={`/checkout?courseId=${course.id}&stage=${stageAccess.nextStageNumber}`}
+              className="rounded-[14px] border border-[#F26A12]/40 bg-[#FFF4EC] hover:bg-[#F26A12] hover:text-white px-4 py-3 text-center text-sm font-extrabold text-[#C2530A] no-underline transition"
+            >
+              🔓 Buka Tahap {stageAccess.nextStageNumber}/{stageAccess.totalStages} (Pertemuan {stageAccess.nextRangeStart}–{stageAccess.nextRangeEnd}) · {formatIdr(priceNum)}
+            </Link>
+          )}
 
           <div className="flex flex-col gap-2.5 pt-1 text-[14.5px] text-[#0B2559]">
             {(course.featuresJson && course.featuresJson.length > 0

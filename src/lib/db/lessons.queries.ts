@@ -10,6 +10,7 @@ export type PlayerLesson = {
   courseId?: number;
   courseTitle?: string;
   courseThumbnail?: string | null;
+  coursePrice?: number;
   title: string;
   contentType: Lesson["contentType"];
   youtubeVideoId: string | null;
@@ -21,6 +22,9 @@ export type PlayerLesson = {
   durationMinutes: number;
   isFreePreview: boolean;
   isCompleted: boolean;
+  isLocked?: boolean;
+  lessonOrderIndex?: number;
+  requiredStage?: number;
 };
 
 export type PlayerSection = {
@@ -259,6 +263,7 @@ export async function listUpcomingLiveClasses(userId: number): Promise<UpcomingL
     JOIN enrollments e ON e.course_id = c.id
     LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ${userId}
     WHERE l.content_type = 'live_class'
+      AND COALESCE(l.live_class_platform, 'zoom') != 'offline'
       AND l.deleted_at IS NULL
       AND e.user_id = ${userId}
     ORDER BY l.live_class_datetime ASC
@@ -306,6 +311,7 @@ export async function listUpcomingLiveClassesForCourse(courseId: number, userId?
     JOIN users u ON u.id = c.instructor_id
     LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ${userId ?? -1}
     WHERE l.content_type = 'live_class'
+      AND COALESCE(l.live_class_platform, 'zoom') != 'offline'
       AND l.deleted_at IS NULL
       AND c.id = ${courseId}
     ORDER BY l.live_class_datetime ASC NULLS LAST
@@ -323,6 +329,125 @@ export async function listUpcomingLiveClassesForCourse(courseId: number, userId?
       courseId: Number(raw.course_id),
       coachName: String(raw.coach_name),
       coachAvatar: raw.coach_avatar ? String(raw.coach_avatar) : "https://i.pravatar.cc/150?u=" + String(raw.coach_name),
+      isCompleted: Boolean(raw.is_completed),
+    };
+  });
+}
+
+export type UpcomingOfflineClass = {
+  id: number;
+  title: string;
+  liveClassDatetime: Date | null;
+  locationText: string | null;
+  mapsUrl: string | null;
+  durationMinutes: number;
+  moduleName: string;
+  courseTitle: string;
+  courseId: number;
+  coachName: string;
+  coachAvatar: string;
+  isCompleted?: boolean;
+};
+
+export async function listUpcomingOfflineClasses(userId: number): Promise<UpcomingOfflineClass[]> {
+  const rows = await sql`
+    SELECT
+      l.id,
+      l.title,
+      l.live_class_datetime,
+      l.text_content as location_text,
+      l.live_class_url as maps_url,
+      COALESCE(l.duration_minutes, l.live_class_duration_min, 60) as duration_minutes,
+      s.title as module_name,
+      c.title as course_title,
+      c.id as course_id,
+      u.name as coach_name,
+      u.avatar_url as coach_avatar,
+      CASE 
+        WHEN l.live_class_datetime IS NOT NULL 
+          AND (l.live_class_datetime + (COALESCE(l.duration_minutes, l.live_class_duration_min, 60) * INTERVAL '1 minute')) > NOW() 
+        THEN false
+        ELSE COALESCE(lp.is_completed, false)
+      END as is_completed
+    FROM lessons l
+    JOIN sections s ON s.id = l.section_id
+    JOIN courses c ON c.id = s.course_id
+    JOIN users u ON u.id = c.instructor_id
+    JOIN enrollments e ON e.course_id = c.id
+    LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ${userId}
+    WHERE l.content_type = 'live_class'
+      AND l.live_class_platform = 'offline'
+      AND l.deleted_at IS NULL
+      AND e.user_id = ${userId}
+    ORDER BY l.live_class_datetime ASC NULLS LAST
+  `;
+  return rows.map((r) => {
+    const raw = r as Record<string, unknown>;
+    return {
+      id: Number(raw.id),
+      title: String(raw.title),
+      liveClassDatetime: raw.live_class_datetime ? new Date(String(raw.live_class_datetime)) : null,
+      locationText: raw.location_text ? String(raw.location_text) : null,
+      mapsUrl: raw.maps_url ? String(raw.maps_url) : null,
+      durationMinutes: Number(raw.duration_minutes ?? 60),
+      moduleName: String(raw.module_name),
+      courseTitle: String(raw.course_title),
+      courseId: Number(raw.course_id),
+      coachName: String(raw.coach_name),
+      coachAvatar: raw.coach_avatar ? String(raw.coach_avatar) : "",
+      isCompleted: Boolean(raw.is_completed),
+    };
+  });
+}
+
+export async function listUpcomingOfflineClassesForCourse(
+  courseId: number,
+  userId?: number | null
+): Promise<UpcomingOfflineClass[]> {
+  const rows = await sql`
+    SELECT
+      l.id,
+      l.title,
+      l.live_class_datetime,
+      l.text_content as location_text,
+      l.live_class_url as maps_url,
+      COALESCE(l.duration_minutes, l.live_class_duration_min, 60) as duration_minutes,
+      s.title as module_name,
+      c.title as course_title,
+      c.id as course_id,
+      u.name as coach_name,
+      u.avatar_url as coach_avatar,
+      CASE 
+        WHEN l.live_class_datetime IS NOT NULL 
+          AND (l.live_class_datetime + (COALESCE(l.duration_minutes, l.live_class_duration_min, 60) * INTERVAL '1 minute')) > NOW() 
+        THEN false
+        ELSE COALESCE(lp.is_completed, false)
+      END as is_completed
+    FROM lessons l
+    JOIN sections s ON s.id = l.section_id
+    JOIN courses c ON c.id = s.course_id
+    JOIN users u ON u.id = c.instructor_id
+    LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ${userId ?? -1}
+    WHERE l.content_type = 'live_class'
+      AND l.live_class_platform = 'offline'
+      AND l.deleted_at IS NULL
+      AND c.id = ${courseId}
+    ORDER BY l.live_class_datetime ASC NULLS LAST
+  `;
+  return rows.map((r) => {
+    const raw = r as Record<string, unknown>;
+    return {
+      id: Number(raw.id),
+      title: String(raw.title),
+      liveClassDatetime: raw.live_class_datetime ? new Date(String(raw.live_class_datetime)) : null,
+      locationText: raw.location_text ? String(raw.location_text) : null,
+      mapsUrl: raw.maps_url ? String(raw.maps_url) : null,
+      durationMinutes: Number(raw.duration_minutes ?? 60),
+      moduleName: String(raw.module_name),
+      courseTitle: String(raw.course_title),
+      courseId: Number(raw.course_id),
+      coachName: String(raw.coach_name),
+      coachAvatar: raw.coach_avatar ? String(raw.coach_avatar) : "",
       isCompleted: Boolean(raw.is_completed),
     };
   });

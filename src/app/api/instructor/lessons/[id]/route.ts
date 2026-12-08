@@ -18,7 +18,7 @@ const Schema = z.object({
   youtubeUrl: z.string().nullable().optional(),
   liveClassUrl: z.string().nullable().optional(),
   liveClassDatetime: z.string().nullable().optional(),
-  liveClassPlatform: z.enum(["zoom", "gmeet"]).nullable().optional(),
+  liveClassPlatform: z.enum(["zoom", "gmeet", "offline"]).nullable().optional(),
   documentUrl: z.string().nullable().optional(),
   textContent: z.string().nullable().optional(),
   durationMinutes: z.number().int().nonnegative().optional(),
@@ -49,8 +49,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "YouTube video URL cannot be empty." }, { status: 422 });
   }
 
-  if (parsed.data.contentType === "live_class" && parsed.data.liveClassUrl !== undefined && (!parsed.data.liveClassUrl || !parsed.data.liveClassUrl.trim())) {
-    return NextResponse.json({ error: "Meeting room URL cannot be empty." }, { status: 422 });
+  if (parsed.data.contentType === "live_class") {
+    const isOfflineClass = parsed.data.liveClassPlatform === "offline";
+    if (isOfflineClass) {
+      if (parsed.data.textContent !== undefined && (!parsed.data.textContent || !parsed.data.textContent.trim())) {
+        return NextResponse.json({ error: "Lokasi / alamat pertemuan Kelas Offline tidak boleh kosong." }, { status: 422 });
+      }
+    } else if (parsed.data.liveClassUrl !== undefined && (!parsed.data.liveClassUrl || !parsed.data.liveClassUrl.trim())) {
+      return NextResponse.json({ error: "Meeting room URL cannot be empty." }, { status: 422 });
+    }
   }
 
   if (parsed.data.contentType === "document" && parsed.data.documentUrl !== undefined && (!parsed.data.documentUrl || !parsed.data.documentUrl.trim())) {

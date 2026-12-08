@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { signIn, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PaymentMethodLogo } from "@/components/checkout/PaymentMethodLogo";
 import { SnapModal } from "@/components/checkout/SnapModal";
 import { VAInstructions } from "@/components/checkout/VAInstructions";
@@ -31,9 +31,11 @@ type Props = {
     status?: string | null;
   } | null;
   initialStep?: number;
+  stageBannerText?: string | null;
+  deliveryMode?: "online" | "offline";
 };
 
-const STEPS = ["Kelas", "Data Diri", "Bayar", "Konfirmasi"];
+const STEPS = ["Data Diri & Bayar", "Selesaikan Pembayaran"];
 const MAX_PROOF_SIZE = 5 * 1024 * 1024; // 5 MB
 const FILE_TOO_LARGE_MSG = "Ukuran file yang diunggah tidak boleh melebihi 5 MB.";
 
@@ -45,6 +47,8 @@ export function CheckoutStepper({
   midtransSnapScriptUrl,
   initialOrder,
   initialStep,
+  stageBannerText,
+  deliveryMode = "online",
 }: Props) {
   const router = useRouter();
   const hasPaymentDetails = Boolean(
@@ -53,14 +57,18 @@ export function CheckoutStepper({
     initialOrder?.status === "pending_verification"
   );
 
-  const [step, setStep] = useState(
-    initialStep ??
-      (initialOrder
-        ? hasPaymentDetails
-          ? 6
-          : 4
-        : 1)
-  );
+  const normalizedInitialStep =
+    initialStep !== undefined
+      ? initialStep >= 5
+        ? 6
+        : 1
+      : initialOrder && hasPaymentDetails
+      ? 6
+      : 1;
+
+  const [step, setStep] = useState(normalizedInitialStep);
+  const [methodDropdownOpen, setMethodDropdownOpen] = useState(false);
+  const methodDropdownRef = useRef<HTMLDivElement | null>(null);
   const [methodId, setMethodId] = useState<number | null>(initialOrder?.paymentMethodId ?? null);
   const method = methods.find((m) => m.id === methodId) ?? null;
   const isQrisMethod = Boolean(
@@ -137,8 +145,20 @@ export function CheckoutStepper({
     setExpiresAt(null);
     setIsOrderExpired(false);
     router.replace(`/checkout?courseId=${course.id}`);
-    setStep(methodId ? 4 : 3);
-  }, [orderNumber, course.id, methodId, router]);
+    setStep(1);
+  }, [orderNumber, course.id, router]);
+
+  // Close payment dropdown when clicking outside
+  useEffect(() => {
+    if (!methodDropdownOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (methodDropdownRef.current && !methodDropdownRef.current.contains(e.target as Node)) {
+        setMethodDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [methodDropdownOpen]);
 
   // Scroll to top whenever step changes so content isn't scrolled past the sticky header
   useEffect(() => {
@@ -217,8 +237,16 @@ export function CheckoutStepper({
   }
 
   async function pay() {
+    if (!name.trim() || !email.trim() || !wa.trim()) {
+      setError("Nama lengkap, email, dan nomor WhatsApp wajib diisi");
+      return;
+    }
+    if (!user) {
+      signIn("google", { callbackUrl: `/checkout?courseId=${course.id}` });
+      return;
+    }
     if (!method) {
-      setError("Pilih metode pembayaran");
+      setError("Pilih metode pembayaran terlebih dahulu");
       return;
     }
     if ((method.type === 'manual_transfer' || method.provider === 'manual') && !file) {
@@ -252,6 +280,7 @@ export function CheckoutStepper({
           courseId: course.id,
           paymentMethodId: method.id,
           couponCode: coupon || undefined,
+          deliveryMode,
         }),
       });
       const createRaw = await create.text();
@@ -390,27 +419,15 @@ export function CheckoutStepper({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-10">
+    <div className="min-h-screen bg-[var(--bg)] pb-24 md:pb-10">
       <div className="fixed top-[62px] left-0 right-0 z-40 border-b border-zinc-200/90 bg-white shadow-xs">
         <div className="mx-auto flex max-w-[860px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 py-2.5 sm:py-3">
           {/* Back button */}
           <div className="w-8 sm:w-24 shrink-0 flex items-center">
-            {step > 1 && step < 5 ? (
+            {step >= 5 ? (
               <button
                 type="button"
-                onClick={() => setStep(step - 1)}
-                className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-lg sm:rounded-xl border border-zinc-200/90 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 shadow-xs transition-colors"
-                title="Kembali ke langkah sebelumnya"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m15 18-6-6 6-6"/>
-                </svg>
-                <span className="hidden sm:inline">Kembali</span>
-              </button>
-            ) : step >= 5 ? (
-              <button
-                type="button"
-                onClick={() => setStep(3)}
+                onClick={() => setStep(1)}
                 className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-lg sm:rounded-xl border border-zinc-200/90 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 shadow-xs transition-colors"
                 title="Ubah metode pembayaran"
               >
@@ -434,21 +451,17 @@ export function CheckoutStepper({
           </div>
 
           {/* Stepper Progress */}
-          <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2">
+          <div className="flex flex-1 items-center justify-center gap-1.5 sm:gap-3">
             {STEPS.map((s, i) => {
-              const isDone = (step >= 5 && i < 3) || (step < 5 && step > i + 1);
-              const isCurrent = (step >= 5 && i === 3) || step === i + 1;
+              const isDone = step >= 5 && i === 0;
+              const isCurrent = (step < 5 && i === 0) || (step >= 5 && i === 1);
               return (
-                <div key={s} className="flex items-center gap-1 sm:gap-2">
+                <div key={s} className="flex items-center gap-1.5 sm:gap-3">
                   <button
                     type="button"
                     disabled={!isDone}
                     onClick={() => {
-                      if (step >= 5 && i < 3) {
-                        setStep(i + 1);
-                      } else if (isDone) {
-                        setStep(i + 1);
-                      }
+                      if (isDone) setStep(1);
                     }}
                     className={`flex items-center gap-1.5 focus:outline-none ${isDone ? "cursor-pointer" : "cursor-default"}`}
                   >
@@ -470,7 +483,7 @@ export function CheckoutStepper({
                       )}
                     </div>
                     <span
-                      className={`hidden sm:inline text-xs font-semibold font-body transition-colors ${
+                      className={`text-xs font-semibold font-body transition-colors ${
                         isCurrent
                           ? "text-zinc-900 font-bold"
                           : isDone
@@ -481,10 +494,10 @@ export function CheckoutStepper({
                       {s}
                     </span>
                   </button>
-                  {i < 3 && (
+                  {i < STEPS.length - 1 && (
                     <div
-                      className={`h-[2px] w-3.5 sm:w-6 md:w-8 shrink-0 rounded-full transition-colors ${
-                        step >= 5 || step > i + 1 ? "bg-[var(--brand)]" : "bg-zinc-200"
+                      className={`h-[2px] w-6 sm:w-12 md:w-16 shrink-0 rounded-full transition-colors ${
+                        step >= 5 ? "bg-[var(--brand)]" : "bg-zinc-200"
                       }`}
                     />
                   )}
@@ -496,14 +509,22 @@ export function CheckoutStepper({
           {/* Right counter balancing slot */}
           <div className="w-8 sm:w-24 shrink-0 flex items-center justify-end">
             <span className="sm:hidden font-mono text-[11px] font-bold text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-md">
-              {Math.min(step, 4)}/4
+              {step >= 5 ? "2/2" : "1/2"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto grid w-full max-w-[860px] min-w-0 gap-4 px-3 sm:px-4 pt-[68px] sm:pt-[76px] pb-6 md:grid-cols-[1fr_280px]">
+      <div className="mx-auto grid w-full max-w-[880px] min-w-0 gap-4 px-3 sm:px-4 pt-[68px] sm:pt-[76px] pb-6 md:grid-cols-[1fr_300px]">
         <div className="min-w-0 w-full">
+          {stageBannerText && (
+            <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-[#F26A12]/35 bg-[#FFF4EC] px-4 py-3 text-xs sm:text-[13px] font-bold text-[#0B2559] shadow-2xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F26A12] text-white text-xs">
+                🔓
+              </span>
+              <span>{stageBannerText}</span>
+            </div>
+          )}
           {error ? (
             <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/95 p-4 shadow-sm text-rose-900 animate-in fade-in slide-in-from-top-1 duration-200">
               <div className="flex items-start gap-3 min-w-0">
@@ -517,21 +538,6 @@ export function CheckoutStepper({
                 <div className="min-w-0">
                   <p className="text-[14px] font-bold text-rose-900">Pembayaran Belum Dapat Diproses</p>
                   <p className="mt-0.5 text-[13px] text-rose-700 leading-relaxed">{error}</p>
-                  {step === 4 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError("");
-                        setStep(3);
-                      }}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[12px] font-semibold text-white shadow-xs hover:bg-rose-700 transition-colors"
-                    >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m15 18-6-6 6-6"/>
-                      </svg>
-                      Ganti Metode Pembayaran
-                    </button>
-                  )}
                 </div>
               </div>
               <button
@@ -549,50 +555,13 @@ export function CheckoutStepper({
 
           {step === 1 && (
             <div className="card anim !p-4 sm:!p-6">
-              <h2 className="mb-4 text-[18px] sm:text-[20px] font-extrabold font-heading text-[var(--text)]">Konfirmasi Kelas</h2>
-              <div className="mb-5 flex gap-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
-                {course.thumbnailUrl ? (
-                  <img src={course.thumbnailUrl} className="h-14 w-[84px] shrink-0 rounded-[var(--r)] object-cover" />
-                ) : (
-                  <div className="h-14 w-[84px] shrink-0 rounded-[var(--r)] bg-zinc-200" />
-                )}
-                <div>
-                  <p className="mb-1 text-[13px] font-bold font-heading">{course.title}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="badge badge-primary">
-                      {course.tierBadge ??
-                        (course.tier === "tier_bawah"
-                          ? "🤖 Self-Paced AI"
-                          : course.tier === "tier_tinggi"
-                          ? "📍 Offline 1-on-1"
-                          : "💻 Online Cohort")}
-                    </span>
-                    <span className="badge badge-success">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 1 0 0-8c-2 0-4 1.33-6 4Z"/></svg> Akses Penuh
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <label className="label">Kode Kupon (opsional)</label>
-              <div className="mb-5 flex gap-2">
-                <input className="input flex-1" value={coupon} onChange={(e) => setCoupon(e.target.value)} placeholder="STEMFLUENT atau WELCOME2026" />
-                <button type="button" className="btn btn-secondary btn-default" onClick={applyCoupon}>
-                  Apply
-                </button>
-              </div>
-              <button type="button" className="btn btn-primary btn-full btn-default mt-1" onClick={() => setStep(2)}>
-                Lanjutkan <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </button>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="card anim !p-4 sm:!p-6">
-              <h2 className="mb-1.5 text-[18px] sm:text-[20px] font-extrabold font-heading text-[var(--text)]">Data Diri</h2>
+              <h2 className="mb-1 text-[18px] sm:text-[20px] font-extrabold font-heading text-[var(--text)]">
+                Data Diri &amp; Pembayaran
+              </h2>
               <p className="mb-4 text-[13px] text-[var(--text-3)]">
                 {user
-                  ? "Periksa kembali data dirimu sebelum melanjutkan ke pembayaran."
-                  : "Isi manual atau login dengan Google untuk auto-fill."}
+                  ? "Lengkapi data diri, masukkan kupon bila ada, pilih metode pembayaran, lalu klik Bayar Sekarang."
+                  : "Isi data diri atau login dengan Google, masukkan kupon bila ada, lalu pilih metode bayar."}
               </p>
 
               {user ? (
@@ -650,51 +619,53 @@ export function CheckoutStepper({
                 </>
               )}
 
-              <div className="mb-3.5">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="label !mb-0">Nama Lengkap</label>
-                  {user && (
-                    <span className="text-[11px] text-[var(--text-4)] flex items-center gap-1 font-medium">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                      </svg>
-                      Dari akun
-                    </span>
-                  )}
+              <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="label !mb-0">Nama Lengkap</label>
+                    {user && (
+                      <span className="text-[10px] text-[var(--text-4)] flex items-center gap-1 font-medium">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        Akun
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    className={`input ${user ? "!bg-zinc-100/80 !text-zinc-600 !border-zinc-200 cursor-not-allowed select-none" : ""}`}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Nama Lengkap"
+                    disabled={Boolean(user)}
+                    readOnly={Boolean(user)}
+                  />
                 </div>
-                <input
-                  className={`input ${user ? "!bg-zinc-100/80 !text-zinc-600 !border-zinc-200 cursor-not-allowed select-none" : ""}`}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nama Lengkap"
-                  disabled={Boolean(user)}
-                  readOnly={Boolean(user)}
-                />
-              </div>
 
-              <div className="mb-3.5">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="label !mb-0">Email</label>
-                  {user && (
-                    <span className="text-[11px] text-[var(--text-4)] flex items-center gap-1 font-medium">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                      </svg>
-                      Dari akun
-                    </span>
-                  )}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="label !mb-0">Email</label>
+                    {user && (
+                      <span className="text-[10px] text-[var(--text-4)] flex items-center gap-1 font-medium">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        Akun
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    className={`input ${user ? "!bg-zinc-100/80 !text-zinc-600 !border-zinc-200 cursor-not-allowed select-none" : ""}`}
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="budi@gmail.com"
+                    disabled={Boolean(user)}
+                    readOnly={Boolean(user)}
+                  />
                 </div>
-                <input
-                  className={`input ${user ? "!bg-zinc-100/80 !text-zinc-600 !border-zinc-200 cursor-not-allowed select-none" : ""}`}
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="budi@gmail.com"
-                  disabled={Boolean(user)}
-                  readOnly={Boolean(user)}
-                />
               </div>
 
               <div className="mb-4">
@@ -712,168 +683,228 @@ export function CheckoutStepper({
                     <path d="m22 2-7 20-4-9-9-4Z"/>
                     <path d="M22 2 11 13"/>
                   </svg>
-                  Digunakan untuk pengiriman bukti pembayaran & link akses kelas.
+                  Digunakan untuk pengiriman bukti pembayaran &amp; link akses kelas.
                 </p>
               </div>
-              
-              <button
-                type="button"
-                className="btn btn-primary btn-full btn-default mt-1"
-                onClick={() => {
-                  if (!name || !email || !wa) {
-                    setError("Semua field wajib diisi");
-                    return;
-                  }
-                  if (!user) {
-                    signIn("google", { callbackUrl: `/checkout?courseId=${course.id}` });
-                    return;
-                  }
-                  setError("");
-                  setStep(3);
-                }}
-              >
-                Lanjutkan <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </button>
-            </div>
-          )}
 
-          {step === 3 && (
-            <div className="card anim !p-4 sm:!p-6">
-              <h2 className="mb-1 text-[18px] sm:text-[20px] font-extrabold font-heading text-[var(--text)]">Pilih Metode Pembayaran</h2>
-              <p className="mb-5 text-[13px] text-[var(--text-3)]">Semua transaksi diproses secara aman dan terenkripsi.</p>
-              
-              {Object.entries(grouped).map(([provider, list]) => (
-                <div key={provider} className="mb-4.5">
-                  <div className="mb-2.5 flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-700">
-                      {provider === 'midtrans'
-                        ? 'Midtrans Payment Gateway'
-                        : provider === 'faspay'
-                        ? 'Faspay Payment Gateway'
-                        : provider === 'xendit'
-                        ? 'Xendit Payment Gateway'
-                        : 'Transfer Manual Bank'}
-                    </span>
-                    <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      {provider === 'manual' ? 'Verifikasi Admin' : 'Otomatis'}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {list.map((m) => (
-                      <label
-                        key={m.id}
-                        className="flex cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-3 transition-all hover:bg-zinc-50/70"
-                        style={{
-                          borderColor: methodId === m.id ? "var(--brand)" : "var(--border)",
-                          background: methodId === m.id ? "var(--brand-50)" : "var(--surface)",
-                        }}
-                      >
-                        <input
-                          type="radio"
-                          name="pm"
-                          checked={methodId === m.id}
-                          onChange={() => setMethodId(m.id)}
-                          className="h-4 w-4 shrink-0 accent-[var(--brand)]"
-                        />
-                        <PaymentMethodLogo src={m.logoUrl} name={m.name} code={m.code} />
-                        <span className="flex-1 text-[14px] font-semibold" style={{ color: methodId === m.id ? 'var(--brand)' : 'var(--text)' }}>
-                          {m.name}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <button type="button" className="btn btn-primary btn-full btn-default mt-2" onClick={() => { if(!methodId) { setError("Pilih metode pembayaran"); return; } setError(""); setStep(4); }}>
-                Lanjutkan <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </button>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="card anim !p-4 sm:!p-6">
-              <h2 className="mb-4 text-[18px] sm:text-[20px] font-extrabold font-heading text-[var(--text)]">Review & Bayar</h2>
-              
-              <div className="mb-4 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] p-4">
-                <div className="mb-1.5 flex justify-between text-[14px]">
-                  <span className="text-[var(--text-3)]">Harga kelas</span>
-                  <span className="font-semibold">{formatIdr(base)}</span>
+              {/* Kode Kupon (Opsional) */}
+              <div className="mb-4">
+                <label className="label">Kode Kupon (opsional)</label>
+                <div className="flex gap-2">
+                  <input
+                    className="input flex-1"
+                    value={coupon}
+                    onChange={(e) => setCoupon(e.target.value)}
+                    placeholder="Contoh: STEMFLUENT atau WELCOME2026"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-default shrink-0"
+                    onClick={applyCoupon}
+                  >
+                    Terapkan
+                  </button>
                 </div>
                 {discount > 0 && (
-                  <div className="mb-1.5 flex justify-between text-[14px] text-[var(--green)]">
-                    <span>Diskon kupon</span>
-                    <span>-{formatIdr(discount)}</span>
-                  </div>
+                  <p className="mt-1.5 text-[11.5px] font-semibold text-emerald-700 flex items-center gap-1.5">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    Kupon aktif! Hemat {formatIdr(discount)}
+                  </p>
                 )}
-                <div className="my-2.5 h-px bg-[var(--border)]" />
-                <div className="flex justify-between font-heading text-[18px] font-extrabold">
-                  <span>Total</span>
-                  <span className="text-[var(--brand)]">{formatIdr(total)}</span>
+              </div>
+
+              {/* Divider */}
+              <div className="my-4 h-px bg-[var(--border)]" />
+
+              {/* Dropdown Metode Pembayaran */}
+              <div className="mb-5" ref={methodDropdownRef}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="label !mb-0">
+                    Metode Pembayaran <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[11px] font-medium text-[var(--text-4)]">
+                    Aman &amp; terenkripsi
+                  </span>
+                </div>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={methodDropdownOpen}
+                    onClick={() => setMethodDropdownOpen((prev) => !prev)}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border-[1.5px] bg-[var(--surface)] px-3.5 py-3 text-left transition-all cursor-pointer ${
+                      methodDropdownOpen
+                        ? "border-[var(--brand)] ring-2 ring-[var(--brand)]/15"
+                        : method
+                        ? "border-[var(--brand)]/60 bg-[var(--brand-50)]/40 hover:border-[var(--brand)]"
+                        : "border-[var(--border)] hover:border-zinc-400"
+                    }`}
+                  >
+                    {method ? (
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PaymentMethodLogo src={method.logoUrl} name={method.name} code={method.code} />
+                        <div className="min-w-0">
+                          <p className="truncate text-[14px] font-bold text-[var(--text)] leading-tight">
+                            {method.name}
+                          </p>
+                          <p className="text-[11px] font-semibold text-[var(--text-4)]">
+                            {method.provider === "manual"
+                              ? "Transfer Manual Bank · Verifikasi Admin"
+                              : method.provider === "midtrans"
+                              ? "Midtrans · Verifikasi Otomatis"
+                              : "Faspay · Verifikasi Otomatis"}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-[14px] font-medium text-zinc-400">
+                        — Pilih metode pembayaran (QRIS, Virtual Account, E-Wallet, Transfer) —
+                      </span>
+                    )}
+
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`shrink-0 text-zinc-500 transition-transform duration-200 ${
+                        methodDropdownOpen ? "rotate-180 text-[var(--brand)]" : ""
+                      }`}
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  {methodDropdownOpen && (
+                    <div
+                      role="listbox"
+                      className="absolute left-0 right-0 z-30 mt-2 max-h-[320px] overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-2 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150"
+                    >
+                      {Object.entries(grouped).map(([provider, list]) => (
+                        <div key={provider} className="mb-2 last:mb-0">
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500">
+                              {provider === "midtrans"
+                                ? "Midtrans Payment Gateway"
+                                : provider === "faspay"
+                                ? "Faspay Payment Gateway"
+                                : provider === "xendit"
+                                ? "Xendit Payment Gateway"
+                                : "Transfer Manual Bank"}
+                            </span>
+                            <span className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {provider === "manual" ? "Verifikasi Admin" : "Otomatis"}
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            {list.map((m) => {
+                              const isSelected = methodId === m.id;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={isSelected}
+                                  onClick={() => {
+                                    setMethodId(m.id);
+                                    setError("");
+                                    setMethodDropdownOpen(false);
+                                  }}
+                                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition cursor-pointer ${
+                                    isSelected
+                                      ? "bg-[var(--brand-50)] text-[var(--brand)] font-bold"
+                                      : "hover:bg-zinc-50 text-[var(--text)]"
+                                  }`}
+                                >
+                                  <PaymentMethodLogo src={m.logoUrl} name={m.name} code={m.code} />
+                                  <span className="flex-1 text-[13.5px] font-semibold truncate">
+                                    {m.name}
+                                  </span>
+                                  {isSelected && (
+                                    <svg
+                                      width="16"
+                                      height="16"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2.8"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      className="shrink-0 text-[var(--brand)]"
+                                    >
+                                      <polyline points="20 6 9 17 4 12" />
+                                    </svg>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="mb-4 flex items-center justify-between rounded-[var(--r)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3">
-                <div className="flex items-center gap-3">
-                  {method ? <PaymentMethodLogo src={method.logoUrl} name={method.name} code={method.code} /> : null}
-                  <div className="flex flex-col">
-                    <span className="text-[14px] font-semibold text-[var(--text)]">{method?.name || '—'}</span>
-                    <span className="text-[11px] font-bold text-[var(--text-4)] uppercase tracking-wider">{method?.provider || '—'}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="btn btn-secondary btn-sm text-[12px]"
-                >
-                  Ubah
-                </button>
-              </div>
-
-              {(method?.type === 'manual_transfer' || method?.provider === 'manual') && (
-                <div className="mb-4 rounded-[var(--r-lg)] border border-[var(--border)] p-5 text-left bg-[var(--surface-2)]">
-                  <div className="mb-4">
+              {/* Detail Transfer Manual jika memilih metode transfer manual */}
+              {(method?.type === "manual_transfer" || method?.provider === "manual") && (
+                <div className="mb-5 rounded-[var(--r-lg)] border border-[var(--border)] p-4 sm:p-5 text-left bg-[var(--surface-2)]">
+                  <div className="mb-3.5">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-4)] mb-1">
                       {method?.name} (TRANSFER MANUAL)
                     </p>
-                    <p className="font-semibold text-[15px]">{method?.accountName || "English Ready Indonesia"}</p>
+                    <p className="font-semibold text-[15px]">
+                      {method?.accountName || "English Ready Indonesia"}
+                    </p>
                   </div>
-                  
-                  <div className="rounded-md bg-[var(--surface)] p-4 text-center mb-5 border border-[var(--border)]">
-                    <p className="font-mono text-[24px] font-bold tracking-[0.2em] text-[var(--text)]">
+
+                  <div className="rounded-md bg-[var(--surface)] p-3.5 text-center mb-4 border border-[var(--border)]">
+                    <p className="font-mono text-[22px] sm:text-[24px] font-bold tracking-[0.2em] text-[var(--text)]">
                       {method?.accountNumber || "-"}
                     </p>
                   </div>
-                  
-                  <div className="flex gap-3 mb-6">
-                    <button 
+
+                  <div className="flex gap-2.5 mb-5">
+                    <button
+                      type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(method?.accountNumber || "");
                         alert("Nomor rekening berhasil disalin!");
                       }}
                       className="btn btn-outline btn-full text-[13px] bg-[var(--bg)]"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-1.5"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                       Salin Rekening
                     </button>
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(total.toString());
                         alert("Nominal berhasil disalin!");
                       }}
                       className="btn btn-outline btn-full text-[13px] bg-[var(--bg)]"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-1.5"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                       Salin Nominal
                     </button>
                   </div>
-                  
-                  <div className="h-px bg-[var(--border)] mb-5" />
-                  
-                  <div className="mb-2">
+
+                  <div className="h-px bg-[var(--border)] mb-4" />
+
+                  <div>
                     <h3 className="font-bold text-[14px] mb-1">Bukti Transfer</h3>
-                    <p className="text-[12px] text-[var(--text-3)] mb-3">Silakan unggah foto/PDF bukti transfer di bawah ini:</p>
-                    
-                    <div className="rounded-[var(--r-md)] border-2 border-dashed border-[var(--border-2)] bg-[var(--surface)] px-4 py-6 text-center transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-50)] cursor-pointer relative">
+                    <p className="text-[12px] text-[var(--text-3)] mb-3">
+                      Silakan unggah foto/PDF bukti transfer di bawah ini:
+                    </p>
+
+                    <div className="rounded-[var(--r-md)] border-2 border-dashed border-[var(--border-2)] bg-[var(--surface)] px-4 py-5 text-center transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-50)] cursor-pointer relative">
                       <input
                         type="file"
                         accept="image/jpeg,image/png,application/pdf"
@@ -891,7 +922,7 @@ export function CheckoutStepper({
                           setFile(selected);
                         }}
                       />
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-2.5 text-[var(--text-4)]"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-2 text-[var(--text-4)]"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       {file ? (
                         <p className="mb-1 text-[13px] font-semibold text-[var(--brand)]">{file.name}</p>
                       ) : (
@@ -904,12 +935,6 @@ export function CheckoutStepper({
                   </div>
                 </div>
               )}
-
-              <button type="button" className="btn btn-primary btn-full btn-lg" disabled={busy} onClick={pay}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <span className="ml-2">{busy ? "Memproses..." : (method?.type === "manual_transfer" || method?.provider === "manual" ? "Kirim Bukti Transfer" : "Bayar Sekarang")}</span>
-              </button>
-              <p className="mt-2.5 text-center text-[11px] text-[var(--text-4)]">Diproses oleh Midtrans & Xendit. SSL terenkripsi.</p>
             </div>
           )}
 
@@ -942,88 +967,15 @@ export function CheckoutStepper({
               }
             />
           )}
-
-          {step === 6 && orderNumber && (
-            <div
-              suppressHydrationWarning
-              className={`card anim text-center py-5 px-4 sm:px-5 mt-4 ${isOrderExpired ? "border-rose-200 bg-rose-50/50" : ""}`}
-            >
-              {isOrderExpired ? (
-                <>
-                  <div className="h-10 w-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-2.5">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="15" y1="9" x2="9" y2="15" />
-                      <line x1="9" y1="9" x2="15" y2="15" />
-                    </svg>
-                  </div>
-                  <h2 className="mb-1 text-base sm:text-lg font-extrabold font-heading text-rose-700">Pesanan Kedaluwarsa</h2>
-                  <p className="mb-4 text-xs sm:text-sm leading-relaxed text-zinc-600 max-w-md mx-auto">
-                    Batas waktu pembayaran untuk transaksi ini telah habis. Silakan buat pesanan ulang untuk mendapatkan kode pembayaran yang baru.
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
-                    <button
-                      type="button"
-                      onClick={handleReorder}
-                      className="rounded-xl bg-black hover:bg-zinc-800 text-white flex-1 font-bold text-xs sm:text-sm py-2.5 inline-flex items-center justify-center gap-2 shadow-sm transition active:scale-95 cursor-pointer"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
-                        <path d="M21 3v5h-5"/>
-                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
-                        <path d="M3 21v-5h5"/>
-                      </svg>
-                      <span>Pesan Ulang Kelas</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleReorder();
-                        setStep(3);
-                      }}
-                      className="rounded-xl border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 text-xs sm:text-sm py-2.5 px-4 font-semibold shadow-2xs transition cursor-pointer"
-                    >
-                      Pilih Metode Lain
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2 className="mb-1 text-base sm:text-lg font-extrabold font-heading text-[var(--brand)]">Menunggu Pembayaran</h2>
-                  <p className="mb-4 text-xs sm:text-sm leading-relaxed text-[var(--text-3)] max-w-md mx-auto">
-                    Setelah melakukan transfer atau scan QRIS, klik tombol di bawah untuk memeriksa status verifikasi akun Anda.
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <a
-                      href={`/checkout/success?orderNumber=${orderNumber}`}
-                      className="rounded-xl bg-black hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-100 dark:text-black border border-black dark:border-white flex-1 font-bold text-xs sm:text-sm py-2.5 inline-flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
-                    >
-                      <span>Cek Status Pembayaran</span>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
-                      </svg>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setStep(3)}
-                      className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-xs sm:text-sm py-2.5 px-4 font-semibold shadow-2xs transition cursor-pointer"
-                    >
-                      Ubah Metode
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
         </div>
 
-        <aside className="h-fit min-w-0 w-full lg:sticky lg:top-[135px]">
+        <aside className="h-fit min-w-0 w-full md:sticky md:top-[128px]">
           <div className="card">
-            <p className="mb-3.5 font-heading text-[14px] font-bold text-[var(--text)]">Ringkasan Order</p>
+            <p className="mb-3 font-heading text-[14px] font-bold text-[var(--text)]">Ringkasan Order</p>
             {course.thumbnailUrl ? (
-              <img src={course.thumbnailUrl} className="mb-3 h-[110px] w-full rounded-[var(--r-md)] object-cover" />
+              <img src={course.thumbnailUrl} className="mb-3 h-[104px] w-full rounded-[var(--r-md)] object-cover" />
             ) : (
-              <div className="mb-3 h-[110px] w-full rounded-[var(--r-md)] bg-zinc-200" />
+              <div className="mb-3 h-[104px] w-full rounded-[var(--r-md)] bg-zinc-200" />
             )}
             <p className="mb-1 font-heading text-[13px] font-bold leading-tight">{course.title}</p>
             <div className="mb-2 flex flex-wrap gap-1">
@@ -1034,7 +986,7 @@ export function CheckoutStepper({
                 {course.speakingPartnerType === "ai"
                   ? "🤖 AI Partner 24/7"
                   : course.speakingPartnerType === "trainer_offline"
-                  ? "📍 Offline 1-on-1"
+                  ? "📍 Offline Tatap Muka"
                   : "💻 Online Zoom"}
               </span>
             </div>
@@ -1051,20 +1003,195 @@ export function CheckoutStepper({
                   <span>-{formatIdr(discount)}</span>
                 </div>
               )}
+              {method && (
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="text-[var(--text-3)] shrink-0">Metode</span>
+                  <span className="truncate font-semibold text-[var(--text)]">{method.name}</span>
+                </div>
+              )}
               <div className="mt-1 flex justify-between border-t border-[var(--border)] pt-2.5 font-heading text-[16px] font-extrabold">
                 <span>Total</span>
                 <span className="text-[var(--brand)]">{formatIdr(total)}</span>
               </div>
             </div>
 
+            {/* Consistent Sticky Action Buttons (Desktop & Tablet) — Always visible without scrolling */}
+            {step === 1 && (
+              <div className="mt-4 hidden md:block">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full btn-default"
+                  disabled={busy}
+                  onClick={pay}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  <span className="ml-1.5">
+                    {busy
+                      ? "Memproses..."
+                      : method?.type === "manual_transfer" || method?.provider === "manual"
+                      ? "Kirim Bukti Transfer"
+                      : "Bayar Sekarang"}
+                  </span>
+                </button>
+                <p className="mt-2 text-center text-[10.5px] text-[var(--text-4)]">
+                  Diproses aman &amp; terenkripsi (SSL).
+                </p>
+              </div>
+            )}
+
+            {step === 6 && orderNumber && (
+              <div suppressHydrationWarning className="mt-4 hidden md:flex flex-col gap-2">
+                {isOrderExpired ? (
+                  <>
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-center text-[11.5px] font-bold text-rose-700">
+                      Pesanan Kedaluwarsa
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleReorder}
+                      className="btn btn-primary btn-full btn-default"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                        <path d="M21 3v5h-5"/>
+                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                        <path d="M3 21v-5h5"/>
+                      </svg>
+                      <span className="ml-1.5">Pesan Ulang Kelas</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleReorder();
+                        setStep(1);
+                      }}
+                      className="btn btn-secondary btn-full btn-default"
+                    >
+                      Pilih Metode Lain
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-center text-[11.5px] font-bold text-amber-800">
+                      Menunggu Pembayaran
+                    </div>
+                    <a
+                      href={`/checkout/success?orderNumber=${orderNumber}`}
+                      className="btn btn-primary btn-full btn-default no-underline"
+                    >
+                      <span>Cek Status Pembayaran</span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                      </svg>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="btn btn-secondary btn-full btn-default"
+                    >
+                      Ubah Metode
+                    </button>
+                    <p className="mt-0.5 text-center text-[10.5px] leading-snug text-[var(--text-4)]">
+                      Status juga diperbarui otomatis setelah transfer berhasil.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+
             <div className="mt-3.5 rounded-[var(--r)] border border-[var(--green-border)] bg-[var(--green-bg)] px-3 py-2.5">
-              {['✓ Email & WhatsApp', '✓ Live Class Zoom/GMeet', '✓ Certificate of Completion'].map(t => (
+              {[
+                "✓ Email & WhatsApp",
+                deliveryMode === "offline"
+                  ? "✓ Pertemuan Tatap Muka Offline"
+                  : "✓ Live Class Zoom Interaktif",
+                "✓ Certificate of Completion",
+              ].map((t) => (
                 <p key={t} className="mb-0.5 text-[11px] font-semibold text-[var(--green)]">{t}</p>
               ))}
             </div>
           </div>
         </aside>
       </div>
+
+      {/* Fixed Sticky Bottom Action Bar (Mobile < 768px) — Always visible without scrolling */}
+      {(step === 1 || (step === 6 && orderNumber)) && (
+        <div
+          suppressHydrationWarning
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur-md shadow-[0_-4px_20px_rgba(11,37,89,0.08)] md:hidden"
+        >
+          {step === 1 ? (
+            <div className="mx-auto flex max-w-[880px] items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="m-0 text-[11px] font-semibold text-zinc-500">Total Bayar</p>
+                <p className="m-0 truncate font-heading text-[17px] font-extrabold text-[var(--brand)]">
+                  {formatIdr(total)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-default shrink-0 px-5"
+                disabled={busy}
+                onClick={pay}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span className="ml-1.5">
+                  {busy
+                    ? "Memproses..."
+                    : method?.type === "manual_transfer" || method?.provider === "manual"
+                    ? "Kirim Bukti"
+                    : "Bayar Sekarang"}
+                </span>
+              </button>
+            </div>
+          ) : isOrderExpired ? (
+            <div className="mx-auto flex max-w-[880px] items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleReorder();
+                  setStep(1);
+                }}
+                className="btn btn-secondary btn-default shrink-0 px-3.5 text-xs"
+              >
+                Ubah Metode
+              </button>
+              <button
+                type="button"
+                onClick={handleReorder}
+                className="btn btn-primary btn-default flex-1 text-xs"
+              >
+                Pesan Ulang Kelas
+              </button>
+            </div>
+          ) : (
+            <div className="mx-auto flex max-w-[880px] items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="btn btn-secondary btn-default shrink-0 px-3.5 text-xs"
+              >
+                Ubah Metode
+              </button>
+              <a
+                href={`/checkout/success?orderNumber=${orderNumber}`}
+                className="btn btn-primary btn-default flex-1 text-xs no-underline"
+              >
+                <span>Cek Status Pembayaran</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                </svg>
+              </a>
+            </div>
+          )}
+        </div>
+      )}
 
       {busy && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm px-4 text-white">

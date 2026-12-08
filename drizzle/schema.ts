@@ -257,7 +257,7 @@ export const orders = pgTable(
     ),
     uniqueIndex("idx_orders_user_course_active")
       .on(t.userId, t.courseId)
-      .where(sql`${t.status} IN ('pending', 'awaiting_payment', 'pending_verification', 'paid')`),
+      .where(sql`${t.status} IN ('pending', 'awaiting_payment', 'pending_verification')`),
   ],
 );
 

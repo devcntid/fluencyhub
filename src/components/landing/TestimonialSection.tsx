@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { EnglishReadyLogo } from "@/components/brand/EnglishReadyLogo";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 import type { Testimonial } from "@/types/db";
 
 const SCORE_PROGRESSIONS = [
@@ -50,7 +51,8 @@ export function TestimonialSection({ items }: { items: Testimonial[] }) {
       className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-8 px-4 py-14 scroll-mt-20 sm:px-6 sm:py-[72px]"
     >
       {/* Left: English Ready Podcast Card */}
-      <div className="flex min-w-0 flex-[1_1_520px] flex-wrap items-center gap-6 rounded-[24px] bg-[#0B2559] p-6 text-white sm:gap-7 sm:p-9">
+      <ScrollReveal variant="slide-left" className="flex min-w-0 flex-[1_1_520px]">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-6 rounded-[24px] bg-[#0B2559] p-6 text-white sm:gap-7 sm:p-9">
         <div className="shrink-0">
           <EnglishReadyLogo variant="icon" height={96} className="sm:hidden" />
           <EnglishReadyLogo variant="icon" height={120} className="hidden sm:inline-flex" />
@@ -86,9 +88,11 @@ export function TestimonialSection({ items }: { items: Testimonial[] }) {
           </div>
         </div>
       </div>
+      </ScrollReveal>
 
       {/* Right: Ready Moment */}
-      <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4">
+      <ScrollReveal variant="slide-right" delay={120} className="flex min-w-0 flex-[1_1_360px]">
+      <div className="flex w-full min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="m-0 text-[28px] font-extrabold tracking-[-0.02em] text-[#0B2559] sm:text-[32px]">
             Ready Moment
@@ -156,6 +160,7 @@ export function TestimonialSection({ items }: { items: Testimonial[] }) {
           Setiap cerita disertai skor sebelum dan sesudah, bukan rating bintang.
         </div>
       </div>
+      </ScrollReveal>
     </section>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 
 const AUDIENCE_OPTIONS = [
   "Anak / Pelajar",
@@ -188,27 +189,29 @@ export function TeamsBannerSection({
       {/* Keep legacy anchor working smoothly */}
       <span id="untuk-tim" className="pointer-events-none absolute -top-20" aria-hidden="true" />
 
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-6 px-4 py-14 sm:gap-8 sm:px-6 sm:py-16">
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-3">
-          <div className="text-[13px] font-bold uppercase tracking-[0.12em] text-[#C2530A]">
-            Konsultasi Program English Ready
+      <ScrollReveal variant="zoom">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-6 px-4 py-14 sm:gap-8 sm:px-6 sm:py-16">
+          <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-3">
+            <div className="text-[13px] font-bold uppercase tracking-[0.12em] text-[#C2530A]">
+              Konsultasi Program English Ready
+            </div>
+            <h2 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[34px]">
+              {ctaTitle}
+            </h2>
+            <p className="m-0 text-[16px] leading-[1.6] text-[#3D4760] sm:text-[17px]">
+              {ctaSubtitle}
+            </p>
           </div>
-          <h2 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[34px]">
-            {ctaTitle}
-          </h2>
-          <p className="m-0 text-[16px] leading-[1.6] text-[#3D4760] sm:text-[17px]">
-            {ctaSubtitle}
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={handleOpenModal}
-          className="w-full cursor-pointer whitespace-nowrap rounded-[14px] bg-[#0B2559] px-6 py-4 text-center text-[16px] font-bold text-white transition hover:bg-[#133882] sm:w-auto"
-        >
-          Konsultasi gratis
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={handleOpenModal}
+            className="w-full cursor-pointer whitespace-nowrap rounded-[14px] bg-[#0B2559] px-6 py-4 text-center text-[16px] font-bold text-white transition hover:bg-[#133882] sm:w-auto"
+          >
+            Konsultasi gratis
+          </button>
+        </div>
+      </ScrollReveal>
 
       {mounted &&
         open &&

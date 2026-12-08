@@ -1,4 +1,5 @@
 import type { LandingMethodItem } from "@/types/db";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 
 const STEPS = [
   {
@@ -84,49 +85,52 @@ export function MethodSection({
       id="ready-score"
       className="mx-auto flex max-w-[1200px] flex-col gap-9 px-4 py-14 scroll-mt-20 sm:px-6 sm:py-[72px]"
     >
-      <h2 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[38px]">
-        Cara kerjanya: ukur, latih, buktikan
-      </h2>
+      <ScrollReveal variant="rise">
+        <h2 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B2559] sm:text-[38px]">
+          Cara kerjanya: ukur, latih, buktikan
+        </h2>
+      </ScrollReveal>
 
       {/* 3 Steps */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        {displaySteps.map((step) => (
-          <div
-            key={step.num}
-            className="flex flex-col gap-3 rounded-[20px] border border-[#E6DED4] bg-white p-6 sm:p-7"
-          >
-            <div
-              className={`flex h-11 w-11 items-center justify-center rounded-[12px] text-xl font-extrabold text-white ${
-                step.accent ? "bg-[#C2530A]" : "bg-[#0B2559]"
-              }`}
-            >
-              {step.num}
+        {displaySteps.map((step, idx) => (
+          <ScrollReveal key={step.num} variant="tilt-up" delay={idx * 110} className="h-full">
+            <div className="flex h-full flex-col gap-3 rounded-[20px] border border-[#E6DED4] bg-white p-6 sm:p-7">
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-[12px] text-xl font-extrabold text-white ${
+                  step.accent ? "bg-[#C2530A]" : "bg-[#0B2559]"
+                }`}
+              >
+                {step.num}
+              </div>
+              <h3 className="m-0 text-[21px] font-extrabold text-[#0B2559] sm:text-[22px]">
+                {step.title}
+              </h3>
+              <p className="m-0 text-[15.5px] leading-[1.6] text-[#3D4760] sm:text-[16px]">
+                {step.description}
+              </p>
             </div>
-            <h3 className="m-0 text-[21px] font-extrabold text-[#0B2559] sm:text-[22px]">
-              {step.title}
-            </h3>
-            <p className="m-0 text-[15.5px] leading-[1.6] text-[#3D4760] sm:text-[16px]">
-              {step.description}
-            </p>
-          </div>
+          </ScrollReveal>
         ))}
       </div>
 
       {/* Lima level kesiapan */}
-      <div className="flex flex-col gap-4 rounded-[20px] border border-[#E6DED4] bg-white p-6 sm:p-7">
-        <div className="text-[18px] font-extrabold text-[#0B2559]">Lima level kesiapan</div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-          {READINESS_LEVELS.map((lvl) => (
-            <div key={lvl.name} className={`rounded-[12px] p-3.5 ${lvl.bg}`}>
-              <div className={`text-[13px] ${lvl.subText}`}>{lvl.range}</div>
-              <div className="text-[16px] font-extrabold">{lvl.name}</div>
-            </div>
-          ))}
+      <ScrollReveal variant="zoom" delay={100}>
+        <div className="flex flex-col gap-4 rounded-[20px] border border-[#E6DED4] bg-white p-6 sm:p-7">
+          <div className="text-[18px] font-extrabold text-[#0B2559]">Lima level kesiapan</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {READINESS_LEVELS.map((lvl) => (
+              <div key={lvl.name} className={`rounded-[12px] p-3.5 ${lvl.bg}`}>
+                <div className={`text-[13px] ${lvl.subText}`}>{lvl.range}</div>
+                <div className="text-[16px] font-extrabold">{lvl.name}</div>
+              </div>
+            ))}
+          </div>
+          <div className="text-[13px] text-[#4A5468]">
+            Setara CEFR bersifat indikatif dan dikalibrasi berkala.
+          </div>
         </div>
-        <div className="text-[13px] text-[#4A5468]">
-          Setara CEFR bersifat indikatif dan dikalibrasi berkala.
-        </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 }

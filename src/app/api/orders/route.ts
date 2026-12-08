@@ -3,7 +3,15 @@ import { z } from "zod";
 import { getCouponByCode, incrementCouponUse } from "@/lib/db/coupons.queries";
 import { getCourseById } from "@/lib/db/courses.queries";
 import { checkEnrollment } from "@/lib/db/enrollments.queries";
-import { cancelOrder, createOrder, getActiveOrderForUserCourse } from "@/lib/db/orders.queries";
+import { cancelOrder, createOrder } from "@/lib/db/orders.queries";
+import {
+  getCourseStageAccessForUser,
+  getUnpaidOrderForUserCourse,
+} from "@/lib/db/staged-unlock.queries";
+import {
+  parseDeliveryMode,
+  resolveCoursePricingForMode,
+} from "@/lib/courses/delivery-pricing";
 import { getPaymentMethodById } from "@/lib/db/payment-methods.queries";
 import { createPaymentLog } from "@/lib/db/payment-logs.queries";
 import { createNotificationLog } from "@/lib/db/notification-logs.queries";
@@ -17,6 +25,7 @@ const Schema = z.object({
   courseId: z.number(),
   paymentMethodId: z.number(),
   couponCode: z.string().optional(),
+  deliveryMode: z.enum(["online", "offline"]).optional(),
 });
 
 export async function POST(req: Request) {
@@ -34,12 +43,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
     }
 
-    const { courseId, paymentMethodId, couponCode } = parsed.data;
-    const [course, method, enrolled, existing] = await Promise.all([
+    const { courseId, paymentMethodId, couponCode, deliveryMode: rawDeliveryMode } = parsed.data;
+    const deliveryMode = parseDeliveryMode(rawDeliveryMode);
+    const [course, method, enrolled, existingUnpaid] = await Promise.all([
       getCourseById(courseId),
       getPaymentMethodById(paymentMethodId),
       checkEnrollment(userId, courseId),
-      getActiveOrderForUserCourse(userId, courseId),
+      getUnpaidOrderForUserCourse(userId, courseId),
     ]);
     if (!course || course.status !== "published") {
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
@@ -47,24 +57,33 @@ export async function POST(req: Request) {
     if (!method || !method.isActive) {
       return NextResponse.json({ error: "Payment method unavailable" }, { status: 400 });
     }
-    if (enrolled) {
+
+    const stageAccess = await getCourseStageAccessForUser({
+      userId,
+      course,
+      isEnrolled: enrolled,
+      isStaffPreview: false,
+    });
+    const canBuyNextStage = enrolled && stageAccess.isStaged && !stageAccess.isFullyUnlocked;
+
+    if (enrolled && !canBuyNextStage) {
       return NextResponse.json({ error: "Already enrolled" }, { status: 409 });
     }
-    if (existing) {
-      if (existing.status === "paid") {
-        return NextResponse.json({ error: "You already have a paid order for this course" }, { status: 409 });
-      }
+    const resolvedPricing = resolveCoursePricingForMode(course, deliveryMode);
+    const subtotal = resolvedPricing.price;
+
+    if (existingUnpaid) {
       const isOrderExpired = Boolean(
-        existing.status === "expired" ||
-        (existing.expiresAt && new Date(existing.expiresAt).getTime() <= Date.now())
+        existingUnpaid.status === "expired" ||
+        (existingUnpaid.expiresAt && new Date(existingUnpaid.expiresAt).getTime() <= Date.now())
       );
-      if (!isOrderExpired && existing.paymentMethodId === paymentMethodId) {
-        return NextResponse.json({ data: existing }, { status: 200 });
+      const isSamePrice = Math.round(Number(existingUnpaid.subtotal)) === Math.round(subtotal);
+      if (!isOrderExpired && isSamePrice && existingUnpaid.paymentMethodId === paymentMethodId) {
+        return NextResponse.json({ data: existingUnpaid }, { status: 200 });
       }
-      await cancelOrder(existing.id);
+      await cancelOrder(existingUnpaid.id);
     }
 
-    const subtotal = Number(course.price);
     let discount = 0;
     if (couponCode) {
       const coupon = await getCouponByCode(couponCode);
@@ -118,6 +137,13 @@ export async function POST(req: Request) {
       initialExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 jam default VA
     }
 
+    const stageNotes =
+      stageAccess.isStaged && stageAccess.nextStageNumber && stageAccess.nextRangeStart && stageAccess.nextRangeEnd
+        ? `Pembelian Tahap ${stageAccess.nextStageNumber}/${stageAccess.totalStages} · Buka Pertemuan ${stageAccess.nextRangeStart}–${stageAccess.nextRangeEnd} (8 Pertemuan)`
+        : resolvedPricing.isFlagshipDualMode
+        ? `Mode: ${resolvedPricing.modeLabel}`
+        : null;
+
     const order = await createOrder({
       userId,
       courseId,
@@ -129,6 +155,7 @@ export async function POST(req: Request) {
       totalAmount: total.toFixed(2),
       couponCode: couponCode ?? null,
       expiresAt: initialExpiresAt,
+      notes: stageNotes,
     });
     await createPaymentLog({
       orderNumber: order.orderNumber,

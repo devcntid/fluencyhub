@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EnglishReadyLogo } from "@/components/brand/EnglishReadyLogo";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 
 function InstagramIcon() {
   return (
@@ -134,7 +135,11 @@ export function PublicFooter() {
         {/* Main 4-Column Grid */}
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand Column */}
-          <div className="flex flex-col gap-3.5 sm:col-span-2 lg:col-span-4 lg:pr-4">
+          <ScrollReveal
+            variant="rise"
+            delay={0}
+            className="flex flex-col gap-3.5 sm:col-span-2 lg:col-span-4 lg:pr-4"
+          >
             <Link
               href="/"
               aria-label="English Ready, beranda"
@@ -161,10 +166,14 @@ export function PublicFooter() {
                 <span aria-hidden="true">&rarr;</span>
               </Link>
             </div>
-          </div>
+          </ScrollReveal>
 
           {/* Program Column */}
-          <div className="flex flex-col gap-3 lg:col-span-3">
+          <ScrollReveal
+            variant="rise"
+            delay={90}
+            className="flex flex-col gap-3 lg:col-span-3"
+          >
             <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#8FB4F8]">
               Program
             </h3>
@@ -180,10 +189,14 @@ export function PublicFooter() {
                 </li>
               ))}
             </ul>
-          </div>
+          </ScrollReveal>
 
           {/* Lainnya Column */}
-          <div className="flex flex-col gap-3 lg:col-span-2">
+          <ScrollReveal
+            variant="rise"
+            delay={170}
+            className="flex flex-col gap-3 lg:col-span-2"
+          >
             <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#8FB4F8]">
               Lainnya
             </h3>
@@ -199,10 +212,14 @@ export function PublicFooter() {
                 </li>
               ))}
             </ul>
-          </div>
+          </ScrollReveal>
 
           {/* Social Media Column with Logos */}
-          <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-3">
+          <ScrollReveal
+            variant="rise"
+            delay={250}
+            className="flex flex-col gap-3 sm:col-span-2 lg:col-span-3"
+          >
             <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#8FB4F8]">
               Ikuti Kami
             </h3>
@@ -252,26 +269,28 @@ export function PublicFooter() {
                 );
               })}
             </ul>
-          </div>
+          </ScrollReveal>
         </div>
 
         {/* Bottom Copyright & Legal Bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-[#A9BCDE] sm:flex-row">
-          <p className="m-0 text-center sm:text-left">
-            &copy; 2026 English Ready Indonesia. Seluruh hak cipta dilindungi.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
-            <Link href="/#faq" className="transition-colors hover:text-white">
-              Kebijakan Privasi
-            </Link>
-            <span aria-hidden="true" className="text-white/20">
-              &bull;
-            </span>
-            <Link href="/#faq" className="transition-colors hover:text-white">
-              Syarat &amp; Ketentuan
-            </Link>
+        <ScrollReveal variant="rise" delay={280}>
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-[#A9BCDE] sm:flex-row">
+            <p className="m-0 text-center sm:text-left">
+              &copy; 2026 English Ready Indonesia. Seluruh hak cipta dilindungi.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
+              <Link href="/#faq" className="transition-colors hover:text-white">
+                Kebijakan Privasi
+              </Link>
+              <span aria-hidden="true" className="text-white/20">
+                &bull;
+              </span>
+              <Link href="/#faq" className="transition-colors hover:text-white">
+                Syarat &amp; Ketentuan
+              </Link>
+            </div>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </footer>
   );
