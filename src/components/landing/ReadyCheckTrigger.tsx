@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { EnglishReadyLogo } from "@/components/brand/EnglishReadyLogo";
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 
 interface ReadyCheckTriggerProps {
   label?: string;
@@ -157,9 +157,8 @@ export function ReadyCheckTrigger({
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white ${
-                            s.accent ? "bg-[#F26A12]" : "bg-[#0B2559]"
-                          }`}
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white ${s.accent ? "bg-[#F26A12]" : "bg-[#0B2559]"
+                            }`}
                         >
                           {s.step}
                         </div>
@@ -227,7 +226,7 @@ export function ReadyCheckTrigger({
                     onClick={() => setOpen(false)}
                     className="flex w-full items-center justify-center gap-2 rounded-[14px] bg-[#F26A12] px-4 py-3.5 text-center text-[15.5px] font-extrabold text-white no-underline shadow-sm transition hover:bg-[#C2530A]"
                   >
-                    <span>Mulai Ready Check Sekarang</span>
+                    <span>Mulai Check Sekarang</span>
                     <span aria-hidden="true">&rarr;</span>
                   </Link>
                 ) : (
