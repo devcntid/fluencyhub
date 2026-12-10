@@ -14,7 +14,11 @@ const Schema = z.object({
   status: z.enum(["draft", "published", "archived"]),
   isFeatured: z.boolean(),
   marketingTag: z.string().nullable().optional(),
-  thumbnailUrl: z.string().url().nullable().optional(),
+  thumbnailUrl: z
+    .string()
+    .refine((val) => val.startsWith("/") || /^https?:\/\//i.test(val), "URL thumbnail tidak valid")
+    .nullable()
+    .optional(),
   level: z.enum(["beginner", "intermediate", "advanced", "all_levels"]).optional(),
 });
 
@@ -23,17 +27,24 @@ export async function POST(req: Request) {
   if (gate.error) return gate.error;
   const parsed = Schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
-  const course = await createCourseAdmin(parsed.data);
+  try {
+    const course = await createCourseAdmin(parsed.data);
 
-  await createAuditLog({
-    adminId: Number(gate.session!.user.id),
-    action: "CREATE_COURSE",
-    entityType: "course",
-    entityId: course.id,
-    newValueJson: parsed.data,
-    ipAddress: req.headers.get("x-forwarded-for") ?? undefined,
-    userAgent: req.headers.get("user-agent") ?? undefined,
-  }).catch(console.error);
+    await createAuditLog({
+      adminId: Number(gate.session!.user.id),
+      action: "CREATE_COURSE",
+      entityType: "course",
+      entityId: course.id,
+      newValueJson: parsed.data,
+      ipAddress: req.headers.get("x-forwarded-for") ?? undefined,
+      userAgent: req.headers.get("user-agent") ?? undefined,
+    }).catch(console.error);
 
-  return NextResponse.json({ data: course }, { status: 201 });
+    return NextResponse.json({ data: course }, { status: 201 });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Gagal membuat kursus (pastikan slug belum digunakan)." },
+      { status: 400 }
+    );
+  }
 }

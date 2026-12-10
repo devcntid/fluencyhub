@@ -10,7 +10,11 @@ const Schema = z.object({
   shortDescription: z.string().nullable().optional(),
   price: z.string().min(1),
   originalPrice: z.string().nullable().optional(),
-  thumbnailUrl: z.string().url().nullable().optional(),
+  thumbnailUrl: z
+    .string()
+    .refine((val) => val.startsWith("/") || /^https?:\/\//i.test(val), "URL thumbnail tidak valid")
+    .nullable()
+    .optional(),
   level: z.enum(["beginner", "intermediate", "advanced", "all_levels"]).optional(),
   tier: z.enum(["tier_bawah", "tier_menengah", "tier_tinggi"]).optional(),
   speakingPartnerType: z.enum(["ai", "trainer_online", "trainer_offline"]).optional(),

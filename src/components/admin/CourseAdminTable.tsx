@@ -113,33 +113,57 @@ export function CourseAdminTable({
   }
 
   async function save() {
+    const trimmedTitle = values.title.trim();
+    const resolvedSlug = (values.slug || slugify(trimmedTitle)).trim();
+    if (!trimmedTitle || !resolvedSlug) {
+      setError("Title dan Slug wajib diisi.");
+      return;
+    }
+
     setBusy(true);
     setError("");
     const body = {
       instructorId: Number(values.instructorId),
-      title: values.title,
-      slug: values.slug || slugify(values.title),
-      shortDescription: values.shortDescription || null,
-      price: values.price,
-      originalPrice: values.originalPrice || null,
+      title: trimmedTitle,
+      slug: resolvedSlug,
+      shortDescription: values.shortDescription.trim() || null,
+      price: String(values.price || "0").trim() || "0",
+      originalPrice: values.originalPrice.trim() || null,
       status: values.status,
       isFeatured: values.isFeatured,
-      marketingTag: values.marketingTag || null,
-      thumbnailUrl: values.thumbnailUrl || null,
-      level: values.level,
+      marketingTag: values.marketingTag.trim() || null,
+      thumbnailUrl: values.thumbnailUrl.trim() || null,
+      level: values.level || "beginner",
     };
-    const res = await fetch(editId == null ? "/api/admin/courses" : `/api/admin/courses/${editId}`, {
-      method: editId == null ? "POST" : "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    setBusy(false);
-    if (!res.ok) {
-      setError("Save failed. Title and slug are required.");
-      return;
+    try {
+      const res = await fetch(editId == null ? "/api/admin/courses" : `/api/admin/courses/${editId}`, {
+        method: editId == null ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      setBusy(false);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        let errMsg = "Save failed.";
+        if (typeof err?.error === "string") {
+          errMsg = err.error;
+        } else if (err?.error?.fieldErrors) {
+          const entries = Object.entries(err.error.fieldErrors as Record<string, string[]>)
+            .filter(([, msgs]) => Array.isArray(msgs) && msgs.length > 0)
+            .map(([field, msgs]) => `${field}: ${msgs.join(", ")}`);
+          if (entries.length > 0) errMsg = `Save failed (${entries.join("; ")})`;
+        } else if (err?.message) {
+          errMsg = err.message;
+        }
+        setError(errMsg);
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setBusy(false);
+      setError("Network error while saving course.");
     }
-    setOpen(false);
-    router.refresh();
   }
 
   async function uploadThumbnail(file: File) {

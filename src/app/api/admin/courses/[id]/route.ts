@@ -14,7 +14,11 @@ const Schema = z.object({
   status: z.enum(["draft", "published", "archived"]).optional(),
   isFeatured: z.boolean().optional(),
   marketingTag: z.string().nullable().optional(),
-  thumbnailUrl: z.string().url().nullable().optional(),
+  thumbnailUrl: z
+    .string()
+    .refine((val) => val.startsWith("/") || /^https?:\/\//i.test(val), "URL thumbnail tidak valid")
+    .nullable()
+    .optional(),
   level: z.enum(["beginner", "intermediate", "advanced", "all_levels"]).optional(),
 });
 
@@ -24,17 +28,24 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const parsed = Schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
-  const course = await updateCourseAdmin(Number(id), parsed.data);
+  try {
+    const course = await updateCourseAdmin(Number(id), parsed.data);
 
-  await createAuditLog({
-    adminId: Number(gate.session!.user.id),
-    action: "UPDATE_COURSE",
-    entityType: "course",
-    entityId: course.id,
-    newValueJson: parsed.data,
-    ipAddress: req.headers.get("x-forwarded-for") ?? undefined,
-    userAgent: req.headers.get("user-agent") ?? undefined,
-  }).catch(console.error);
+    await createAuditLog({
+      adminId: Number(gate.session!.user.id),
+      action: "UPDATE_COURSE",
+      entityType: "course",
+      entityId: course.id,
+      newValueJson: parsed.data,
+      ipAddress: req.headers.get("x-forwarded-for") ?? undefined,
+      userAgent: req.headers.get("user-agent") ?? undefined,
+    }).catch(console.error);
 
-  return NextResponse.json({ data: course });
+    return NextResponse.json({ data: course });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Gagal memperbarui kursus." },
+      { status: 400 }
+    );
+  }
 }
