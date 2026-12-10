@@ -1479,7 +1479,7 @@ export function ReadyCheckFlow({
               )}
 
               {/* Live Transcript & Manual Fallback Box */}
-              {(showTextFallback || currentSpeakText) && (
+              {(showTextFallback || currentSpeakText || isRecording) && (
                 <div className="w-full space-y-2 rounded-2xl border border-[#E6DED4] bg-[#FBF6F1]/70 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 font-bold text-[#0B2559]">
@@ -1487,31 +1487,48 @@ export function ReadyCheckFlow({
                       <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-[#4A5468]">
                         {currentSpeakWordCount} kata
                       </span>
+                      {(isRecording || !showTextFallback) && (
+                        <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10.5px] font-bold text-[#4A5468]">
+                          🔒 Otomatis dari Mic (Tidak bisa diedit)
+                        </span>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTranscripts((prev) => ({
-                          ...prev,
-                          [currentSpeakingPrompt.id]: currentSpeakingPrompt.suggestedStarter,
-                        }))
-                      }
-                      className="cursor-pointer font-bold text-[#0062D1] hover:underline"
-                    >
-                      + Isi contoh kerangka
-                    </button>
+                    {showTextFallback && !isRecording && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTranscripts((prev) => ({
+                            ...prev,
+                            [currentSpeakingPrompt.id]: currentSpeakingPrompt.suggestedStarter,
+                          }))
+                        }
+                        className="cursor-pointer font-bold text-[#0062D1] hover:underline"
+                      >
+                        + Isi contoh kerangka
+                      </button>
+                    )}
                   </div>
                   <textarea
                     rows={3}
                     value={currentSpeakText}
-                    onChange={(e) =>
+                    readOnly={isRecording || !showTextFallback}
+                    onChange={(e) => {
+                      if (isRecording || !showTextFallback) return;
                       setTranscripts((prev) => ({
                         ...prev,
                         [currentSpeakingPrompt.id]: e.target.value,
-                      }))
+                      }));
+                    }}
+                    placeholder={
+                      isRecording || !showTextFallback
+                        ? "Sedang mendengarkan suara dari mikrofon..."
+                        : "Ketik jawabanmu dalam bahasa Inggris di sini..."
                     }
-                    placeholder="Mulai bicara atau ketik jawabanmu dalam bahasa Inggris di sini..."
-                    className="w-full resize-none rounded-xl border border-[#E6DED4] bg-white p-3 text-sm leading-relaxed text-[#0B2559] focus:border-[#0073F5] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    className={`w-full resize-none rounded-xl border border-[#E6DED4] p-3 text-sm leading-relaxed focus:outline-none ${
+                      isRecording || !showTextFallback
+                        ? "cursor-default bg-zinc-50 text-[#3D4760]"
+                        : "bg-white text-[#0B2559] focus:border-[#0073F5] focus:ring-2 focus:ring-blue-100"
+                    }`}
                   />
                 </div>
               )}

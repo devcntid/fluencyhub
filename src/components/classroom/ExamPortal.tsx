@@ -949,9 +949,19 @@ export function ExamPortal({
                     <input
                       type="text"
                       value={currentSpeechTranscript}
-                      onChange={(e) => setCurrentSpeechTranscript(e.target.value)}
-                      placeholder="Atau ketik kalimat jawaban lisanmu di sini..."
-                      className="input input-default w-full text-xs font-medium"
+                      readOnly={isRecordingVoice}
+                      onChange={(e) => {
+                        if (isRecordingVoice) return;
+                        setCurrentSpeechTranscript(e.target.value);
+                      }}
+                      placeholder={
+                        isRecordingVoice
+                          ? "Sedang merekam suara — teks otomatis terkunci..."
+                          : "Atau ketik kalimat jawaban lisanmu di sini..."
+                      }
+                      className={`input input-default w-full text-xs font-medium ${
+                        isRecordingVoice ? "cursor-not-allowed bg-zinc-100 text-zinc-500" : ""
+                      }`}
                     />
                   </div>
                 )}

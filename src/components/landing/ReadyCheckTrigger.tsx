@@ -17,29 +17,29 @@ interface ReadyCheckTriggerProps {
 const CHECK_STEPS = [
   {
     step: 1,
-    title: "Tentang kamu",
-    desc: "Tujuan belajar & rasa percaya diri",
+    title: "Tentang Kamu",
+    desc: "Tujuan belajar & tingkat percaya diri",
     time: "1–2 mnt",
     accent: false,
   },
   {
     step: 2,
-    title: "Pemahaman mendengar",
-    desc: "3 potongan rekaman situasi kerja",
+    title: "Pemahaman Mendengar",
+    desc: "3 potongan audio situasi kerja nyata",
     time: "2–3 mnt",
     accent: false,
   },
   {
     step: 3,
-    title: "Bahasa konteks kerja",
+    title: "Bahasa Konteks Kerja",
     desc: "Pilihan kata & komunikasi profesional",
     time: "2–3 mnt",
     accent: false,
   },
   {
     step: 4,
-    title: "Tugas bicara (AI)",
-    desc: "2 rekaman suara singkat + analisis instan",
+    title: "Tugas Bicara (AI)",
+    desc: "2 jawaban suara singkat + analisis instan",
     time: "3 mnt",
     accent: true,
   },
@@ -110,7 +110,7 @@ export function ReadyCheckTrigger({
                       Ready Check
                     </span>
                     <span className="rounded-full bg-[#FFF4EC] px-2.5 py-0.5 text-[11px] font-extrabold text-[#C2530A]">
-                      Gratis · 10 mnt
+                      Gratis · ~10 Menit
                     </span>
                   </div>
                 </div>
@@ -142,10 +142,10 @@ export function ReadyCheckTrigger({
                     id="ready-check-title"
                     className="m-0 text-2xl font-black leading-[1.15] tracking-[-0.02em] text-[#0B2559]"
                   >
-                    10 menit untuk tahu seberapa siap kamu
+                    10 menit untuk tahu seberapa siap bahasa Inggrismu
                   </h2>
                   <p className="m-0 text-sm leading-relaxed text-[#3D4760]">
-                    Empat bagian singkat berbasis situasi kerja nyata. Tidak ada jawaban memalukan—kami hanya memetakan titik awalmu.
+                    Empat bagian singkat berbasis situasi kerja nyata. Tidak ada jawaban yang salah—kami hanya memetakan titik awalmu secara akurat.
                   </p>
                 </div>
 
@@ -214,7 +214,7 @@ export function ReadyCheckTrigger({
                     <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
                     <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4" />
                   </svg>
-                  <span>Siapkan mikrofon dan tempat tenang (opsi ketik tersedia jika tanpa mic).</span>
+                  <span>Siapkan mikrofon dan tempat yang tenang (opsi ketik tersedia jika tanpa mic).</span>
                 </div>
               </div>
 
@@ -226,7 +226,7 @@ export function ReadyCheckTrigger({
                     onClick={() => setOpen(false)}
                     className="flex w-full items-center justify-center gap-2 rounded-[14px] bg-[#F26A12] px-4 py-3.5 text-center text-[15.5px] font-extrabold text-white no-underline shadow-sm transition hover:bg-[#C2530A]"
                   >
-                    <span>Mulai Check Sekarang</span>
+                    <span>Mulai Ready Check Sekarang</span>
                     <span aria-hidden="true">&rarr;</span>
                   </Link>
                 ) : (
@@ -241,8 +241,8 @@ export function ReadyCheckTrigger({
                 <div className="flex items-center justify-between gap-2 text-xs text-[#4A5468]">
                   <span>
                     {isLoggedIn
-                      ? "Hasil akan otomatis siap disimpan ke akunmu."
-                      : "Tanpa login. Login hanya untuk menyimpan hasil."}
+                      ? "Hasil akan otomatis tersimpan ke akunmu."
+                      : "Bisa tanpa login. Masuk akun hanya untuk menyimpan hasil."}
                   </span>
                   <a
                     href="#ready-score"

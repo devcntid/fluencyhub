@@ -85,6 +85,42 @@ export function CourseVideoPlayer({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lockedPromptLesson, setLockedPromptLesson] = useState<PlayerLesson | null>(null);
+  const [localCompletedMap, setLocalCompletedMap] = useState<Record<number, boolean>>({});
+  const [seqLockNotice, setSeqLockNotice] = useState<{
+    targetTitle: string;
+    requiredLesson: PlayerLesson;
+  } | null>(null);
+
+  const isLessonCompleted = useCallback(
+    (l: PlayerLesson) => localCompletedMap[l.id] ?? l.isCompleted,
+    [localCompletedMap]
+  );
+
+  // Build per-course sequential unlock map (user must watch lessons in order)
+  const sequentialLockInfo = useMemo(() => {
+    const lockedMap = new Map<number, PlayerLesson>();
+    const byCourse = new Map<number, PlayerLesson[]>();
+    for (const sec of curriculum) {
+      for (const l of sec.lessons) {
+        const cid = l.courseId || course.id;
+        const arr = byCourse.get(cid) || [];
+        arr.push(l);
+        byCourse.set(cid, arr);
+      }
+    }
+    for (const lessons of byCourse.values()) {
+      for (let i = 1; i < lessons.length; i++) {
+        const current = lessons[i];
+        const prev = lessons[i - 1];
+        if (!isLessonCompleted(current) && !isLessonCompleted(prev)) {
+          // Find the first uncompleted prerequisite lesson in this course
+          const firstTodo = lessons.slice(0, i).find((item) => !isLessonCompleted(item)) || prev;
+          lockedMap.set(current.id, firstTodo);
+        }
+      }
+    }
+    return lockedMap;
+  }, [curriculum, course.id, isLessonCompleted]);
 
   const stageAccessByCourseId = useMemo(() => {
     const map = new Map<number, CourseStageAccess>();
@@ -123,8 +159,8 @@ export function CourseVideoPlayer({
     window.scrollTo({ top: targetY, behavior: "smooth" });
   }, []);
 
-  function handleSelectLesson(lessonId: number) {
-    // Cek jika materi masih terkunci (akses bertahap per 8 pertemuan)
+  function handleSelectLesson(lessonId: number, bypassSequentialCheck = false) {
+    // Cek jika materi masih terkunci (akses bertahap per 8 pertemuan ATAU urutan video)
     for (const sec of curriculum) {
       const target = sec.lessons.find((l) => l.id === lessonId);
       if (target) {
@@ -132,10 +168,18 @@ export function CourseVideoPlayer({
           setLockedPromptLesson(target);
           return;
         }
+        if (!bypassSequentialCheck) {
+          const requiredLesson = sequentialLockInfo.get(target.id);
+          if (requiredLesson) {
+            setSeqLockNotice({ targetTitle: target.title, requiredLesson });
+            return;
+          }
+        }
         break;
       }
     }
 
+    setSeqLockNotice(null);
     const wasAlreadyWatching = Boolean(activeLessonId);
     pendingScrollModeRef.current = wasAlreadyWatching ? "keep-in-view" : "force";
 
@@ -210,9 +254,35 @@ export function CourseVideoPlayer({
     return null;
   }, [curriculum, activeLessonId]);
 
+  const markLessonCompleted = useCallback(
+    async (lesson: PlayerLesson) => {
+      if (isLessonCompleted(lesson)) return;
+      // Optimistically mark complete so next lesson unlocks immediately
+      setLocalCompletedMap((prev) => ({ ...prev, [lesson.id]: true }));
+      try {
+        const res = await fetch("/api/dashboard/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            courseId: lesson.courseId || course.id,
+            lessonId: lesson.id,
+            isCompleted: true,
+          }),
+        });
+        if (!res.ok) throw new Error("Failed to mark lesson complete");
+        router.refresh();
+      } catch (err) {
+        console.error(err);
+      }
+    },
+    [course.id, isLessonCompleted, router]
+  );
+
   async function handleToggleComplete() {
     if (!activeLesson || isSubmitting) return;
+    const nextCompleted = !isLessonCompleted(activeLesson);
     setIsSubmitting(true);
+    setLocalCompletedMap((prev) => ({ ...prev, [activeLesson.id]: nextCompleted }));
     try {
       const res = await fetch("/api/dashboard/progress", {
         method: "POST",
@@ -220,13 +290,14 @@ export function CourseVideoPlayer({
         body: JSON.stringify({
           courseId: activeLesson.courseId || course.id,
           lessonId: activeLesson.id,
-          isCompleted: !activeLesson.isCompleted,
+          isCompleted: nextCompleted,
         }),
       });
       if (!res.ok) throw new Error("Failed to update progress");
       router.refresh();
     } catch (err) {
       console.error(err);
+      setLocalCompletedMap((prev) => ({ ...prev, [activeLesson.id]: !nextCompleted }));
       alert("Gagal memperbarui progres. Silakan coba lagi.");
     } finally {
       setIsSubmitting(false);
@@ -299,8 +370,9 @@ export function CourseVideoPlayer({
           (sec.courseTitle?.toLowerCase().includes(q) ?? false);
 
         const lessons = sec.lessons.filter((l) => {
-          if (statusFilter === "done" && !l.isCompleted) return false;
-          if (statusFilter === "todo" && l.isCompleted) return false;
+          const done = isLessonCompleted(l);
+          if (statusFilter === "done" && !done) return false;
+          if (statusFilter === "todo" && done) return false;
           if (!q) return true;
           return (
             secMatches ||
@@ -312,7 +384,75 @@ export function CourseVideoPlayer({
         return { ...sec, lessons };
       })
       .filter((sec) => sec.lessons.length > 0);
-  }, [curriculum, searchQuery, statusFilter]);
+  }, [curriculum, searchQuery, statusFilter, isLessonCompleted]);
+
+  const sequentialLockModal = seqLockNotice ? (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2559]/60 p-4 backdrop-blur-xs"
+      onClick={() => setSeqLockNotice(null)}
+    >
+      <div
+        className="relative w-full max-w-md rounded-3xl border border-[#E6DED4] bg-white p-6 shadow-2xl space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 border border-blue-200 text-[#0B2559]">
+            <LandingIcon name="Lock" size={22} color="currentColor" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setSeqLockNotice(null)}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 text-xs font-bold cursor-pointer"
+            aria-label="Tutup"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0062D1]">
+            🔒 Urutan Belajar Bertahap
+          </span>
+          <h3 className="font-[family-name:var(--font-heading)] text-base sm:text-lg font-extrabold text-[#0B2559] leading-snug">
+            Selesaikan Materi Sebelumnya Dulu
+          </h3>
+          <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+            Agar belajarmu runtut, materi <strong className="text-[#0B2559]">{seqLockNotice.targetTitle}</strong> akan terbuka otomatis setelah kamu menyelesaikan:
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#E6DED4] bg-[#FBF6F1] p-3.5">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+            Materi yang Perlu Diselesaikan Sekarang
+          </p>
+          <p className="text-sm font-extrabold text-[#0B2559] mt-0.5">
+            {seqLockNotice.requiredLesson.title}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setSeqLockNotice(null)}
+            className="w-1/3 rounded-xl border border-[#E6DED4] bg-white hover:bg-[#FBF6F1] px-4 py-2.5 text-xs font-bold text-[#3D4760] transition cursor-pointer"
+          >
+            Tutup
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const nextId = seqLockNotice.requiredLesson.id;
+              setSeqLockNotice(null);
+              handleSelectLesson(nextId, true);
+            }}
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B2559] hover:bg-[#133882] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition cursor-pointer"
+          >
+            <span>Tonton Materi Ini &rarr;</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
 
   const lockedModal = (() => {
     if (!lockedPromptLesson) return null;
@@ -414,7 +554,12 @@ export function CourseVideoPlayer({
     const prevLesson = index > 0 ? allFlatLessons[index - 1] : null;
     const nextLesson = index >= 0 && index < allFlatLessons.length - 1 ? allFlatLessons[index + 1] : null;
     const activeMeta = getLessonMeta(activeLesson.contentType);
-    const completedInPlaylist = allFlatLessons.filter((l) => l.isCompleted).length;
+    const activeCompleted = isLessonCompleted(activeLesson);
+    const activeSeqPrereq = sequentialLockInfo.get(activeLesson.id);
+    const isNextSeqLocked = Boolean(
+      nextLesson && !activeCompleted && !isLessonCompleted(nextLesson) && !nextLesson.isLocked
+    );
+    const completedInPlaylist = allFlatLessons.filter((l) => isLessonCompleted(l)).length;
 
     return (
       <div className="space-y-4">
@@ -644,13 +789,47 @@ export function CourseVideoPlayer({
                     </div>
                   );
                 })()
+              ) : activeSeqPrereq ? (
+                <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 via-white to-[#FBF6F1] p-6 sm:p-10 text-center space-y-4">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100/80 border border-blue-200 text-[#0B2559]">
+                    <LandingIcon name="Lock" size={26} color="currentColor" />
+                  </div>
+                  <div className="space-y-1.5 max-w-md mx-auto">
+                    <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0062D1]">
+                      Terkunci · Urutan Materi
+                    </span>
+                    <h3 className="font-[family-name:var(--font-heading)] text-base sm:text-lg font-extrabold text-[#0B2559]">
+                      Tonton Materi Sebelumnya Terlebih Dahulu
+                    </h3>
+                    <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                      Selesaikan materi <strong>{activeSeqPrereq.title}</strong> terlebih dahulu agar video ini otomatis terbuka.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectLesson(activeSeqPrereq.id, true)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B2559] hover:bg-[#133882] px-5 py-3 text-xs sm:text-sm font-extrabold text-white shadow-xs transition cursor-pointer"
+                  >
+                    <span>Buka {activeSeqPrereq.title} &rarr;</span>
+                  </button>
+                </div>
               ) : (
                 <ProtectedVideoPlayer
                   playbackKey={activeLesson.id}
                   youtubeVideoId={activeLesson.youtubeVideoId}
                   title={activeLesson.title}
                   autoplay={true}
-                  onNextLesson={nextLesson ? () => handleSelectLesson(nextLesson.id) : undefined}
+                  onEnded={() => {
+                    void markLessonCompleted(activeLesson);
+                  }}
+                  onNextLesson={
+                    nextLesson
+                      ? async () => {
+                          await markLessonCompleted(activeLesson);
+                          handleSelectLesson(nextLesson.id, true);
+                        }
+                      : undefined
+                  }
                 />
               )}
 
@@ -659,20 +838,20 @@ export function CourseVideoPlayer({
                 <div className="grid grid-cols-2 sm:flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={isSubmitting || Boolean(activeLesson.isLocked)}
+                    disabled={isSubmitting || Boolean(activeLesson.isLocked) || Boolean(activeSeqPrereq)}
                     onClick={handleToggleComplete}
                     className={`flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-white shadow-xs transition cursor-pointer disabled:opacity-50 ${
-                      activeLesson.isCompleted
+                      activeCompleted
                         ? "bg-emerald-600 hover:bg-emerald-700"
                         : "bg-[#0B2559] hover:bg-[#133882]"
                     }`}
                   >
                     <LandingIcon
-                      name={activeLesson.isCompleted ? "CheckCircle" : "Check"}
+                      name={activeCompleted ? "CheckCircle" : "Check"}
                       size={14}
                       color="#fff"
                     />
-                    <span>{activeLesson.isCompleted ? "Selesai ✓" : "Tandai Selesai"}</span>
+                    <span>{activeCompleted ? "Selesai ✓" : "Tandai Selesai"}</span>
                   </button>
 
                   <button
@@ -701,10 +880,16 @@ export function CourseVideoPlayer({
                   </button>
                   <button
                     type="button"
-                    disabled={!nextLesson}
+                    disabled={!nextLesson || isNextSeqLocked}
+                    title={
+                      isNextSeqLocked
+                        ? "Selesaikan video/materi ini terlebih dahulu untuk lanjut"
+                        : undefined
+                    }
                     onClick={() => nextLesson && handleSelectLesson(nextLesson.id)}
                     className="flex items-center justify-center gap-1.5 rounded-xl bg-[#F26A12] hover:bg-[#D65507] px-3.5 py-2.5 text-xs font-extrabold text-white shadow-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
+                    {isNextSeqLocked && <LandingIcon name="Lock" size={12} color="#fff" />}
                     <span>Berikutnya</span>
                     <LandingIcon name="ChevronRight" size={14} color="#fff" />
                   </button>
@@ -787,7 +972,10 @@ export function CourseVideoPlayer({
                     <div className="space-y-1">
                       {sec.lessons.map((l) => {
                         const isPlaying = l.id === activeLessonId;
-                        const isLocked = Boolean(l.isLocked);
+                        const isStageLocked = Boolean(l.isLocked);
+                        const isSeqLocked = !isStageLocked && sequentialLockInfo.has(l.id);
+                        const isLocked = isStageLocked || isSeqLocked;
+                        const isDone = isLessonCompleted(l);
                         const meta = getLessonMeta(l.contentType);
                         return (
                           <button
@@ -797,17 +985,23 @@ export function CourseVideoPlayer({
                             onClick={() => handleSelectLesson(l.id)}
                             className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl text-left transition cursor-pointer border ${
                               isLocked
-                                ? "bg-zinc-50/80 border-transparent opacity-75 hover:opacity-100 hover:bg-[#FFF8F3] hover:border-[#F26A12]/30"
+                                ? "bg-zinc-50/80 border-transparent opacity-70 hover:opacity-95 hover:bg-zinc-100/80 hover:border-zinc-200"
                                 : isPlaying
                                 ? "bg-white border-[#0073F5] shadow-2xs ring-1 ring-[#0073F5]/20"
                                 : "bg-transparent border-transparent hover:bg-white/80 hover:border-[#E6DED4]"
                             }`}
                           >
                             {isLocked ? (
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF4EC] text-[#C2530A] border border-[#F26A12]/30">
+                              <span
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                  isStageLocked
+                                    ? "bg-[#FFF4EC] text-[#C2530A] border-[#F26A12]/30"
+                                    : "bg-zinc-100 text-zinc-500 border-zinc-200"
+                                }`}
+                              >
                                 <LandingIcon name="Lock" size={10} color="currentColor" />
                               </span>
-                            ) : l.isCompleted ? (
+                            ) : isDone ? (
                               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                                 <LandingIcon name="Check" size={11} color="currentColor" />
                               </span>
@@ -837,9 +1031,13 @@ export function CourseVideoPlayer({
                                 {l.title}
                               </span>
                               <span className="text-[10px] text-zinc-500 flex items-center gap-1 mt-0.5">
-                                {isLocked ? (
+                                {isStageLocked ? (
                                   <span className="font-bold text-[#C2530A]">
                                     🔒 Terkunci · Tahap {l.requiredStage ?? 2}
+                                  </span>
+                                ) : isSeqLocked ? (
+                                  <span className="font-semibold text-zinc-500">
+                                    🔒 Selesaikan materi sebelumnya
                                   </span>
                                 ) : (
                                   <>
@@ -863,13 +1061,14 @@ export function CourseVideoPlayer({
           </div>
         </div>
         {lockedModal}
+        {sequentialLockModal}
       </div>
     );
   }
 
   // ==================== GRID VIEW (MODULES LIST) ====================
   const totalVideos = allFlatLessons.length;
-  const completedVideosCount = allFlatLessons.filter((l) => l.isCompleted).length;
+  const completedVideosCount = allFlatLessons.filter((l) => isLessonCompleted(l)).length;
   const todoVideosCount = Math.max(0, totalVideos - completedVideosCount);
   const totalLessons = overallProgress?.total ?? totalVideos;
   const completedLessons = overallProgress?.completed ?? completedVideosCount;
@@ -1137,7 +1336,7 @@ export function CourseVideoPlayer({
         <div className="space-y-5">
           {filteredCurriculum.map((sec, secIdx) => {
             const isCollapsed = Boolean(collapsedSections[sec.id]);
-            const secDone = sec.lessons.filter((l) => l.isCompleted).length;
+            const secDone = sec.lessons.filter((l) => isLessonCompleted(l)).length;
             const secTotal = sec.lessons.length;
             const secComplete = secTotal > 0 && secDone === secTotal;
 
@@ -1195,8 +1394,10 @@ export function CourseVideoPlayer({
                   <div className="px-4 pb-4 pt-1 sm:px-6 sm:pb-6 border-t border-[#F3ECE4]">
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 pt-3">
                       {sec.lessons.map((l, lIdx) => {
-                        const isDone = l.isCompleted;
-                        const isLocked = Boolean(l.isLocked);
+                        const isDone = isLessonCompleted(l);
+                        const isStageLocked = Boolean(l.isLocked);
+                        const isSeqLocked = !isStageLocked && sequentialLockInfo.has(l.id);
+                        const isLocked = isStageLocked || isSeqLocked;
                         const meta = getLessonMeta(l.contentType);
                         const thumbUrl = l.courseThumbnail || course.thumbnailUrl || course.thumbnail_url;
 
@@ -1206,8 +1407,10 @@ export function CourseVideoPlayer({
                             type="button"
                             onClick={() => handleSelectLesson(l.id)}
                             className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all duration-200 cursor-pointer bg-white hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#0B2559]/6 ${
-                              isLocked
+                              isStageLocked
                                 ? "border-[#E6DED4] opacity-85 hover:opacity-100 hover:border-[#F26A12]/55"
+                                : isSeqLocked
+                                ? "border-[#E6DED4] opacity-75 hover:opacity-95 hover:border-zinc-300"
                                 : isDone
                                 ? "border-emerald-200/90 hover:border-emerald-300"
                                 : "border-[#E6DED4] hover:border-[#0073F5]/45"
@@ -1223,7 +1426,7 @@ export function CourseVideoPlayer({
                                   unoptimized
                                   priority={secIdx === 0 && lIdx === 0}
                                   className={`object-cover object-top transition-transform duration-500 group-hover:scale-105 ${
-                                    isLocked ? "grayscale-[45%] brightness-75" : ""
+                                    isLocked ? "grayscale-[55%] brightness-70" : ""
                                   }`}
                                 />
                               ) : (
@@ -1236,7 +1439,13 @@ export function CourseVideoPlayer({
                               {/* Centered Play / Lock Button */}
                               <div className="absolute inset-0 flex items-center justify-center">
                                 {isLocked ? (
-                                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0B2559]/90 text-white border border-white/25 shadow-lg transition-all duration-200 group-hover:scale-110 group-hover:bg-[#F26A12]">
+                                  <div
+                                    className={`flex h-11 w-11 items-center justify-center rounded-full text-white border border-white/25 shadow-lg transition-all duration-200 group-hover:scale-110 ${
+                                      isStageLocked
+                                        ? "bg-[#0B2559]/90 group-hover:bg-[#F26A12]"
+                                        : "bg-[#0B2559]/85"
+                                    }`}
+                                  >
                                     <LandingIcon name="Lock" size={18} color="#fff" />
                                   </div>
                                 ) : (
@@ -1251,11 +1460,18 @@ export function CourseVideoPlayer({
                               </div>
 
                               {/* Top-left Done or Locked Pill */}
-                              {isLocked ? (
+                              {isStageLocked ? (
                                 <div className="absolute left-2.5 top-2.5">
                                   <span className="inline-flex items-center gap-1 rounded-full bg-[#0B2559]/90 border border-white/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 shadow-xs backdrop-blur-xs">
                                     <LandingIcon name="Lock" size={10} color="currentColor" />
                                     <span>Tahap {l.requiredStage ?? 2}</span>
+                                  </span>
+                                </div>
+                              ) : isSeqLocked ? (
+                                <div className="absolute left-2.5 top-2.5">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0B2559]/90 border border-white/20 px-2.5 py-0.5 text-[10px] font-extrabold text-zinc-200 shadow-xs backdrop-blur-xs">
+                                    <LandingIcon name="Lock" size={10} color="currentColor" />
+                                    <span>Terkunci</span>
                                   </span>
                                 </div>
                               ) : isDone ? (
@@ -1289,8 +1505,10 @@ export function CourseVideoPlayer({
                               <div className="flex items-center justify-between gap-2">
                                 <span
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${
-                                    isLocked
+                                    isStageLocked
                                       ? "bg-[#FFF4EC] text-[#C2530A] border-[#F26A12]/30"
+                                      : isSeqLocked
+                                      ? "bg-zinc-100 text-zinc-600 border-zinc-200"
                                       : meta.badgeClass
                                   }`}
                                 >
@@ -1299,7 +1517,13 @@ export function CourseVideoPlayer({
                                     size={10}
                                     color="currentColor"
                                   />
-                                  <span>{isLocked ? `Tahap ${l.requiredStage ?? 2}` : meta.shortLabel}</span>
+                                  <span>
+                                    {isStageLocked
+                                      ? `Tahap ${l.requiredStage ?? 2}`
+                                      : isSeqLocked
+                                      ? "Terkunci"
+                                      : meta.shortLabel}
+                                  </span>
                                 </span>
                                 <span className="text-[10px] font-bold text-zinc-400">
                                   Materi {String(l.lessonOrderIndex ?? lIdx + 1).padStart(2, "0")}
@@ -1308,8 +1532,10 @@ export function CourseVideoPlayer({
 
                               <h4
                                 className={`font-[family-name:var(--font-heading)] text-sm font-extrabold transition-colors leading-snug line-clamp-2 flex-1 ${
-                                  isLocked
+                                  isStageLocked
                                     ? "text-zinc-600 group-hover:text-[#C2530A]"
+                                    : isSeqLocked
+                                    ? "text-zinc-500"
                                     : "text-[#0B2559] group-hover:text-[#0062D1]"
                                 }`}
                               >
@@ -1319,21 +1545,25 @@ export function CourseVideoPlayer({
                               <div className="pt-2.5 mt-auto border-t border-[#F3ECE4] flex items-center justify-between text-[11px] font-bold">
                                 <span
                                   className={
-                                    isLocked
+                                    isStageLocked
                                       ? "text-[#C2530A]"
+                                      : isSeqLocked
+                                      ? "text-zinc-500"
                                       : isDone
                                       ? "text-emerald-700"
                                       : "text-[#0062D1]"
                                   }
                                 >
-                                  {isLocked
+                                  {isStageLocked
                                     ? `Buka di Tahap ${l.requiredStage ?? 2}`
+                                    : isSeqLocked
+                                    ? "Selesaikan materi sebelumnya"
                                     : isDone
                                     ? "Tonton Ulang"
                                     : "Mulai Belajar"}
                                 </span>
                                 <span className="text-zinc-400 group-hover:translate-x-0.5 group-hover:text-[#F26A12] transition-all">
-                                  &rarr;
+                                  {isSeqLocked ? "🔒" : "→"}
                                 </span>
                               </div>
                             </div>
@@ -1349,6 +1579,7 @@ export function CourseVideoPlayer({
         </div>
       )}
       {lockedModal}
+      {sequentialLockModal}
     </div>
   );
 }

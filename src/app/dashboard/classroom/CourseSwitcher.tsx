@@ -145,13 +145,19 @@ export function CourseSwitcher({
 
           {courses.map((c) => {
             const isActive = !isAll && c.id === currentCourseId;
+            const deliveryMatch = c.title.match(/\((Offline|Online)\)\s*$/i);
+            const deliveryTag = deliveryMatch ? deliveryMatch[1] : null;
+            const cleanTitle = deliveryTag
+              ? c.title.replace(/\s*\((Offline|Online)\)\s*$/i, "").trim()
+              : c.title;
+            const isOfflineTag = deliveryTag?.toLowerCase() === "offline";
             return (
               <button
                 key={c.id}
                 type="button"
                 title={c.title}
                 onClick={() => handleSelect(c.id)}
-                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer max-w-[260px] ${
+                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                   isActive
                     ? "bg-[#0B2559] text-white border-[#0B2559] shadow-sm"
                     : "bg-white text-zinc-700 border-[#E6DED4] hover:border-[#0073F5]/45 hover:text-[#0B2559] hover:bg-blue-50/30"
@@ -162,7 +168,22 @@ export function CourseSwitcher({
                     isActive ? "bg-[#F26A12]" : "bg-[#0073F5]/40"
                   }`}
                 />
-                <span className="truncate">{c.title}</span>
+                <span>{cleanTitle}</span>
+                {deliveryTag && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      isActive
+                        ? isOfflineTag
+                          ? "bg-[#F26A12]/25 text-[#FFD2B0]"
+                          : "bg-white/15 text-blue-100"
+                        : isOfflineTag
+                        ? "bg-[#FFF4EC] text-[#C2530A] border border-[#F26A12]/25"
+                        : "bg-blue-50 text-[#0062D1] border border-blue-200"
+                    }`}
+                  >
+                    {deliveryTag}
+                  </span>
+                )}
               </button>
             );
           })}

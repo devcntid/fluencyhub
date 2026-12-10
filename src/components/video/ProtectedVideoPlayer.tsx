@@ -82,8 +82,13 @@ export function ProtectedVideoPlayer({
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
+  const onEndedRef = useRef(onEnded);
   const hideControlsTimerRef = useRef<NodeJS.Timeout | null>(null);
   const scrubBarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
 
   const rawId = useId();
   const baseIframeId = `er-yt-player-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -164,7 +169,7 @@ export function ProtectedVideoPlayer({
               } else if (event.data === 0) {
                 setIsPlaying(false);
                 setIsEnded(true);
-                if (onEnded) onEnded();
+                if (onEndedRef.current) onEndedRef.current();
               }
             },
           },
@@ -196,14 +201,16 @@ export function ProtectedVideoPlayer({
 
     return () => {
       destroyed = true;
-      if (playerRef.current && typeof playerRef.current.destroy === "function") {
+      // Do NOT call player.destroy() on a React-owned <iframe> because YT.Player.destroy()
+      // mutates/replaces the DOM node directly and triggers React's removeChild NotFoundError.
+      if (playerRef.current && typeof playerRef.current.pauseVideo === "function") {
         try {
-          playerRef.current.destroy();
+          playerRef.current.pauseVideo();
         } catch {}
       }
       playerRef.current = null;
     };
-  }, [youtubeVideoId, activeIframeId, autoplay, onEnded]);
+  }, [youtubeVideoId, activeIframeId, autoplay]);
 
   // Sync current time and duration when playing
   useEffect(() => {

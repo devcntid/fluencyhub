@@ -104,7 +104,7 @@ export function EnglishTrainerAvatar({
         };
 
   return (
-    <div className="relative flex w-full flex-col overflow-hidden bg-[#0B2559] select-none">
+    <div className="relative flex w-full flex-1 flex-col justify-between overflow-hidden bg-[#0B2559] select-none">
       {/* Subtle Architectural Studio Lighting (calm, no flashing blobs) */}
       <div
         className="pointer-events-none absolute inset-0"
@@ -151,7 +151,7 @@ export function EnglishTrainerAvatar({
       </div>
 
       {/* Center Stage: Sleek Portrait + Calm Acoustic Wave */}
-      <div className="relative z-10 flex flex-col items-center justify-center px-4 pb-4 pt-5 sm:px-6 sm:pb-5 sm:pt-6">
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-5 pt-6 sm:px-6 sm:pb-6 sm:pt-8">
         <div className="relative flex items-center justify-center">
           {/* Calm Acoustic Breathing Ring (only active while speaking/listening) */}
           {(state === "speaking" || state === "listening") && (

@@ -18,8 +18,14 @@ interface ChatMessage {
   timestamp: string;
 }
 
+interface SpeechRecognitionResultLike {
+  isFinal?: boolean;
+  0: { transcript: string };
+}
+
 interface SpeechRecognitionResultEventLike {
-  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+  resultIndex?: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
 }
 
 interface SpeechRecognitionErrorEventLike {
@@ -29,11 +35,13 @@ interface SpeechRecognitionErrorEventLike {
 interface BrowserSpeechRecognition {
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   lang: string;
   start: () => void;
   stop: () => void;
   abort: () => void;
   onstart: (() => void) | null;
+  onaudiostart?: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
   onresult: ((e: SpeechRecognitionResultEventLike) => void) | null;
@@ -80,6 +88,8 @@ export function AiSpeakingRoom({
   ]);
 
   const [isRecording, setIsRecording] = useState(false);
+  const [micStatus, setMicStatus] = useState<"idle" | "preparing" | "listening" | "finalizing">("idle");
+  const [interimText, setInterimText] = useState("");
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [totalSessionSeconds, setTotalSessionSeconds] = useState(0);
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
@@ -99,6 +109,9 @@ export function AiSpeakingRoom({
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const isRecognitionRunningRef = useRef(false);
+  const pendingSendOnStopRef = useRef(false);
+  const latestSpokenRef = useRef("");
+  const finalizeTimerRef = useRef<NodeJS.Timeout | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const enrolledGroups = useMemo(
@@ -117,6 +130,15 @@ export function AiSpeakingRoom({
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+    if (finalizeTimerRef.current) {
+      clearTimeout(finalizeTimerRef.current);
+      finalizeTimerRef.current = null;
+    }
+    if (abort) {
+      pendingSendOnStopRef.current = false;
+      setMicStatus("idle");
+      setInterimText("");
+    }
     if (recognitionRef.current && isRecognitionRunningRef.current) {
       try {
         if (abort) recognitionRef.current.abort();
@@ -124,7 +146,7 @@ export function AiSpeakingRoom({
       } catch {
         // ignore if already stopped
       }
-      isRecognitionRunningRef.current = false;
+      if (abort) isRecognitionRunningRef.current = false;
     }
   }
 
@@ -239,25 +261,74 @@ export function AiSpeakingRoom({
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
     recognition.lang = "en-US";
+
+    const markListening = () => {
+      isRecognitionRunningRef.current = true;
+      setMicStatus("listening");
+      if (!timerRef.current) {
+        timerRef.current = setInterval(() => {
+          setRecordingSeconds((prev) => prev + 1);
+          setTotalSessionSeconds((prev) => prev + 1);
+        }, 1000);
+      }
+    };
 
     recognition.onstart = () => {
       isRecognitionRunningRef.current = true;
+      // Wait briefly for onaudiostart, or mark listening if browser skips onaudiostart
+      setTimeout(() => {
+        if (isRecognitionRunningRef.current) {
+          markListening();
+        }
+      }, 150);
+    };
+    recognition.onaudiostart = () => {
+      markListening();
     };
     recognition.onend = () => {
       isRecognitionRunningRef.current = false;
+      if (pendingSendOnStopRef.current) {
+        pendingSendOnStopRef.current = false;
+        if (finalizeTimerRef.current) {
+          clearTimeout(finalizeTimerRef.current);
+          finalizeTimerRef.current = null;
+        }
+        setMicStatus("idle");
+        setInterimText("");
+        const finalSpoken = latestSpokenRef.current.trim();
+        if (finalSpoken) {
+          void commitUserMessage(finalSpoken);
+        } else {
+          setMicWarning("Suara belum terdengar jelas. Coba bicara lebih dekat atau ketik jawabanmu di bawah.");
+        }
+      } else {
+        setMicStatus("idle");
+      }
     };
     recognition.onresult = (event: SpeechRecognitionResultEventLike) => {
-      let currentTranscript = "";
+      let finalChunk = "";
+      let interimChunk = "";
       for (let i = 0; i < event.results.length; i++) {
-        currentTranscript += event.results[i][0].transcript;
+        const resItem = event.results[i];
+        const piece = resItem?.[0]?.transcript || "";
+        if (resItem?.isFinal) {
+          finalChunk += piece;
+        } else {
+          interimChunk += piece;
+        }
       }
-      if (currentTranscript) {
-        setManualInput(currentTranscript);
-      }
+      const combined = `${finalChunk}${interimChunk}`.trim();
+      latestSpokenRef.current = combined;
+      setManualInput(combined);
+      setInterimText(interimChunk.trim());
     };
     recognition.onerror = (e: SpeechRecognitionErrorEventLike) => {
       isRecognitionRunningRef.current = false;
+      pendingSendOnStopRef.current = false;
+      setMicStatus("idle");
+      setInterimText("");
       if (e.error === "not-allowed" || e.error === "audio-capture") {
         setMicWarning(
           "Akses mikrofon diblokir atau tidak ditemukan. Kamu tetap bisa berlatih dengan mengetik jawaban di kolom bawah."
@@ -291,6 +362,9 @@ export function AiSpeakingRoom({
 
       setMicWarning(null);
       setIsRecording(true);
+      setMicStatus("preparing");
+      setInterimText("");
+      latestSpokenRef.current = manualInput.trim();
       setRecordingSeconds(0);
 
       if (recognitionRef.current) {
@@ -309,7 +383,7 @@ export function AiSpeakingRoom({
             } catch {
               // ignore rapid click
             }
-          }, 120);
+          }, 80);
         } else {
           try {
             recognitionRef.current.start();
@@ -318,29 +392,48 @@ export function AiSpeakingRoom({
               try {
                 recognitionRef.current?.start();
               } catch {
+                setIsRecording(false);
+                setMicStatus("idle");
                 setMicWarning("Mikrofon tidak merespons. Silakan ketik jawabanmu di bawah.");
                 setShowMobileKeyboard(true);
               }
-            }, 150);
+            }, 100);
           }
         }
       } else {
+        setIsRecording(false);
+        setMicStatus("idle");
         setMicWarning("Browser ini tidak mendukung dikte suara otomatis. Silakan ketik jawabanmu di bawah.");
         setShowMobileKeyboard(true);
       }
-
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-        setTotalSessionSeconds((prev) => prev + 1);
-      }, 1000);
     } else {
       setIsRecording(false);
-      stopActiveRecognition(false);
-
-      const spoken = manualInput.trim();
-      if (spoken) {
-        void commitUserMessage(spoken);
+      if (recognitionRef.current && isRecognitionRunningRef.current) {
+        setMicStatus("finalizing");
+        pendingSendOnStopRef.current = true;
+        stopActiveRecognition(false);
+        // Safety fallback if browser doesn't fire onend promptly
+        finalizeTimerRef.current = setTimeout(() => {
+          if (pendingSendOnStopRef.current) {
+            pendingSendOnStopRef.current = false;
+            setMicStatus("idle");
+            setInterimText("");
+            const spoken = (latestSpokenRef.current || manualInput).trim();
+            if (spoken) {
+              void commitUserMessage(spoken);
+            } else {
+              setMicWarning("Suara belum terdengar jelas. Coba bicara lebih dekat atau ketik jawabanmu di bawah.");
+            }
+          }
+        }, 450);
+      } else {
+        setMicStatus("idle");
+        setInterimText("");
+        stopActiveRecognition(false);
+        const spoken = (latestSpokenRef.current || manualInput).trim();
+        if (spoken) {
+          void commitUserMessage(spoken);
+        }
       }
     }
   }
@@ -494,9 +587,9 @@ export function AiSpeakingRoom({
   const formattedRecordTimer = `0:${String(recordingSeconds).padStart(2, "0")}`;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
       {/* ==================== LEFT COLUMN: PACKAGE & CURRICULUM SELECTOR (4 COLS) ==================== */}
-      <aside className="space-y-4 lg:col-span-4">
+      <aside className="flex flex-col gap-4 lg:col-span-4">
         {/* Card 1: Package & Syllabus Selector */}
         <div className="rounded-[22px] border border-[#E6DED4] bg-white p-4 shadow-[0_2px_10px_rgba(11,37,89,0.03)] sm:p-5">
           {/* Header */}
@@ -576,7 +669,7 @@ export function AiSpeakingRoom({
               <span className="lg:hidden">Geser →</span>
             </div>
 
-            <div className="flex gap-2.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible lg:pb-0">
+            <div className="flex gap-2.5 overflow-x-auto pb-1 lg:max-h-[245px] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0 lg:pr-1">
               {activeGroup.scenarios.map((sc, idx) => {
                 const isSelected = selectedScenario.id === sc.id;
                 return (
@@ -686,8 +779,8 @@ export function AiSpeakingRoom({
       </aside>
 
       {/* ==================== RIGHT COLUMN: UNIFIED AI SPEAKING STUDIO (8 COLS) ==================== */}
-      <section className="lg:col-span-8">
-        <div className="flex flex-col overflow-hidden rounded-[24px] border border-[#E6DED4] bg-white shadow-[0_8px_30px_rgba(11,37,89,0.06)]">
+      <section className="flex flex-col lg:col-span-8">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-[24px] border border-[#E6DED4] bg-white shadow-[0_8px_30px_rgba(11,37,89,0.06)]">
           {/* Top Studio Toolbar: Breadcrumb + Mode Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE7DD] bg-white px-4 py-3 sm:px-5">
             <div className="min-w-0 flex-1">
@@ -746,7 +839,7 @@ export function AiSpeakingRoom({
 
           {/* Main Stage Content */}
           {viewMode === "trainer" ? (
-            <div>
+            <div className="flex flex-1 flex-col">
               <EnglishTrainerAvatar
                 state={trainerState}
                 currentSpeechText={lastAiMessage}
@@ -760,40 +853,96 @@ export function AiSpeakingRoom({
                 onReplaySpeech={() => speakText(lastAiMessage)}
               />
 
-              {/* Live User Speech Strip (smooth feedback right below stage) */}
-              {(isRecording || lastUserMessage || manualInput) && (
-                <div className="border-t border-[#EFE7DD] bg-[#FBF6F1]/70 px-4 py-3 sm:px-5">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
-                        isRecording ? "bg-emerald-600" : "bg-[#0B2559]"
-                      }`}
-                    >
-                      {isRecording ? "🎙" : "✓"}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-extrabold text-[#0B2559]">
-                          {isRecording ? "Suaramu sedang ditangkap..." : "Jawaban Terakhirmu"}
+              {/* Persistent Live User Speech / Turn Guidance Strip (no awkward layout jump or blank gap) */}
+              <div className="shrink-0 border-t border-[#EFE7DD] bg-[#FBF6F1]/90 px-4 py-3 sm:px-5 transition-all">
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white transition-colors ${
+                      micStatus === "preparing"
+                        ? "bg-amber-500 animate-pulse"
+                        : micStatus === "listening" || isRecording
+                        ? "bg-emerald-600"
+                        : micStatus === "finalizing"
+                        ? "bg-sky-600 animate-pulse"
+                        : lastUserMessage || manualInput
+                        ? "bg-[#0B2559]"
+                        : "bg-[#F26A12]"
+                    }`}
+                  >
+                    {micStatus === "preparing"
+                      ? "⏳"
+                      : isRecording || micStatus === "listening"
+                      ? "🎙"
+                      : micStatus === "finalizing"
+                      ? "✨"
+                      : lastUserMessage || manualInput
+                      ? "✓"
+                      : "🎯"}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-[#0B2559]">
+                        {micStatus === "preparing"
+                          ? "Menyiapkan mikrofon... tunggu sebentar"
+                          : isRecording || micStatus === "listening"
+                          ? "Mikrofon aktif — silakan bicara dalam bahasa Inggris"
+                          : micStatus === "finalizing"
+                          ? "Menyelesaikan transkrip & mengirim..."
+                          : lastUserMessage || manualInput
+                          ? "Jawaban Terakhirmu"
+                          : "Giliranmu Menjawab"}
+                      </span>
+                      {(isRecording || micStatus === "preparing") ? (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold border ${
+                            micStatus === "preparing"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 animate-pulse rounded-full ${
+                              micStatus === "preparing" ? "bg-amber-500" : "bg-emerald-500"
+                            }`}
+                          />
+                          {micStatus === "preparing" ? "Menyiapkan" : "Live"}
                         </span>
-                        {isRecording && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 border border-emerald-200">
-                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                            Live
-                          </span>
-                        )}
-                      </div>
-                      <p className="m-0 mt-0.5 text-xs italic leading-relaxed text-[#3D4760] sm:text-[13px]">
-                        &ldquo;{manualInput || lastUserMessage || "Mulai berbicara dalam bahasa Inggris..."}&rdquo;
-                      </p>
+                      ) : (
+                        <span className="text-[10.5px] font-semibold text-[#64748B]">
+                          {usedVocabCount}/{selectedScenario.recommendedVocab.length} frasa kunci
+                        </span>
+                      )}
                     </div>
+                    <p className="m-0 mt-0.5 text-xs leading-relaxed text-[#0B2559] sm:text-[13px]">
+                      {manualInput ? (
+                        <>
+                          <span>
+                            &ldquo;{interimText && manualInput.endsWith(interimText)
+                              ? manualInput.slice(0, manualInput.length - interimText.length)
+                              : manualInput}
+                          </span>
+                          {interimText && manualInput.endsWith(interimText) && (
+                            <span className="italic text-[#64748B]">{interimText}</span>
+                          )}
+                          <span>&rdquo;</span>
+                        </>
+                      ) : lastUserMessage ? (
+                        <span className="italic text-[#3D4760]">&ldquo;{lastUserMessage}&rdquo;</span>
+                      ) : (
+                        <span className="text-[#4A5468]">
+                          {micStatus === "preparing"
+                            ? "Mengaktifkan mikrofon..."
+                            : "Ketuk tombol mikrofon oranye di bawah dan jawab pertanyaan Coach Jacko dengan natural."}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           ) : (
             /* Transcript Thread View */
-            <div className="h-[360px] space-y-3.5 overflow-y-auto bg-[#FBF6F1]/60 p-4 sm:h-[410px] sm:p-5">
+            <div className="min-h-[380px] flex-1 space-y-3.5 overflow-y-auto bg-[#FBF6F1]/60 p-4 sm:p-5">
               {messages.map((m, idx) => (
                 <div
                   key={idx}
@@ -858,16 +1007,29 @@ export function AiSpeakingRoom({
               <input
                 type="text"
                 value={manualInput}
-                onChange={(e) => setManualInput(e.target.value)}
+                readOnly={isRecording || micStatus !== "idle"}
+                onChange={(e) => {
+                  if (isRecording || micStatus !== "idle") return;
+                  setManualInput(e.target.value);
+                }}
                 onKeyDown={(e) => {
+                  if (isRecording || micStatus !== "idle") return;
                   if (e.key === "Enter" && manualInput.trim() && !isAiGenerating) {
                     void commitUserMessage(manualInput.trim());
                   }
                 }}
-                placeholder="Atau ketik jawabanmu dalam bahasa Inggris lalu tekan Enter..."
-                className="flex-1 rounded-xl border border-[#E6DED4] bg-[#FBF6F1]/70 px-3.5 py-2 text-xs text-[#0B2559] placeholder-[#94A3B8] transition focus:border-[#0073F5] focus:bg-white focus:outline-none sm:text-[13px]"
+                placeholder={
+                  isRecording || micStatus !== "idle"
+                    ? "Sedang merekam suara — teks otomatis terkunci..."
+                    : "Atau ketik jawabanmu dalam bahasa Inggris lalu tekan Enter..."
+                }
+                className={`flex-1 rounded-xl border border-[#E6DED4] px-3.5 py-2 text-xs placeholder-[#94A3B8] transition focus:outline-none sm:text-[13px] ${
+                  isRecording || micStatus !== "idle"
+                    ? "cursor-not-allowed bg-zinc-100 text-[#4A5468]"
+                    : "bg-[#FBF6F1]/70 text-[#0B2559] focus:border-[#0073F5] focus:bg-white"
+                }`}
               />
-              {manualInput.trim() && (
+              {manualInput.trim() && !isRecording && micStatus === "idle" && (
                 <button
                   type="button"
                   disabled={isAiGenerating}
@@ -896,15 +1058,31 @@ export function AiSpeakingRoom({
                   <div className="flex items-center gap-1.5">
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full ${
-                        isRecording ? "bg-rose-500 animate-pulse" : "bg-emerald-500"
+                        micStatus === "preparing"
+                          ? "bg-amber-500 animate-pulse"
+                          : isRecording
+                          ? "bg-rose-500 animate-pulse"
+                          : micStatus === "finalizing"
+                          ? "bg-sky-500 animate-pulse"
+                          : "bg-emerald-500"
                       }`}
                     />
                     <span className="truncate text-xs font-extrabold tabular-nums text-[#0B2559]">
-                      {isRecording ? `Merekam ${formattedRecordTimer}` : "Mikrofon Siap"}
+                      {micStatus === "preparing"
+                        ? "Menyiapkan mic..."
+                        : isRecording
+                        ? `Silakan Bicara · ${formattedRecordTimer}`
+                        : micStatus === "finalizing"
+                        ? "Mengirim..."
+                        : "Mikrofon Siap"}
                     </span>
                   </div>
                   <span className="hidden text-[10.5px] font-medium text-[#64748B] sm:block">
-                    {isRecording ? "Ketuk lagi untuk mengirim" : "Ketuk mikrofon untuk mulai bicara"}
+                    {micStatus === "preparing"
+                      ? "Tunggu ikon aktif sebelum mulai bicara"
+                      : isRecording
+                      ? "Ketuk tombol Stop untuk mengirim"
+                      : "Ketuk mikrofon untuk mulai bicara"}
                   </span>
                 </div>
 
