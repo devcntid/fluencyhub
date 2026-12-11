@@ -3,7 +3,7 @@ import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { TopbarSignOut } from "@/components/layout/TopbarSignOut";
 import { getAdminPath } from "@/lib/auth";
-import { auth } from "@/lib/session";
+import { getRealSession } from "@/lib/session";
 import { getUserById } from "@/lib/db/users.queries";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function AdminLayout({
   const { adminPath } = await params;
   const expected = getAdminPath();
   if (adminPath !== expected) notFound();
-  const session = await auth();
+  const session = await getRealSession();
   
   let dbUser = null;
   if (session?.user?.id) {

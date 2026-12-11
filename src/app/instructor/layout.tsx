@@ -1,5 +1,6 @@
 import { InstructorMobileNav, InstructorSidebar } from "@/components/instructor/InstructorSidebar";
 import { TopbarSignOut } from "@/components/layout/TopbarSignOut";
+import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
 import { auth } from "@/lib/session";
 import { getUserById } from "@/lib/db/users.queries";
 
@@ -24,6 +25,14 @@ export default async function InstructorLayout({ children }: { children: React.R
         sharePct={share}
       />
       <div className="dash-main">
+        {session?.impersonatedBy && (
+          <ImpersonationBanner
+            targetName={dbUser?.name ?? session.user.name}
+            targetEmail={dbUser?.email ?? session.user.email}
+            targetRole={dbUser?.role ?? session.user.role}
+            adminName={session.impersonatedBy.name}
+          />
+        )}
         <div className="topbar">
           <div className="flex items-center gap-2">
             <InstructorMobileNav

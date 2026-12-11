@@ -6,9 +6,11 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { LandingIcon } from "@/components/landing/LandingIcon";
 import { ProfileDropdown } from "@/components/auth/ProfileDropdown";
 import { EnglishReadyLogo } from "@/components/brand/EnglishReadyLogo";
+import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
 
 export function DashboardChrome({
   user,
+  impersonatedBy,
   unlockedExamCourseIds = [],
   offlineCourseIds = [],
   liveZoomCourseIds = [],
@@ -16,7 +18,8 @@ export function DashboardChrome({
   defaultCourseId,
   children,
 }: {
-  user?: { name?: string | null; image?: string | null; role?: string | null };
+  user?: { name?: string | null; email?: string | null; image?: string | null; role?: string | null };
+  impersonatedBy?: { id: string; name?: string | null; email?: string | null };
   unlockedExamCourseIds?: number[];
   offlineCourseIds?: number[];
   liveZoomCourseIds?: number[];
@@ -261,6 +264,14 @@ export function DashboardChrome({
 
       {/* Main Content Area */}
       <div className="flex flex-col md:pl-64">
+        {impersonatedBy && (
+          <ImpersonationBanner
+            targetName={user?.name}
+            targetEmail={user?.email}
+            targetRole={user?.role}
+            adminName={impersonatedBy.name}
+          />
+        )}
         {/* Topbar */}
         <div className="sticky top-0 z-40 flex h-[72px] items-center justify-between border-b border-[#E6DED4] bg-[#FBF6F1]/95 px-4 backdrop-blur-md md:justify-end md:px-8">
           <div className="flex items-center gap-3 md:hidden">

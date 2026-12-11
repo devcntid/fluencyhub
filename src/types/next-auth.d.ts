@@ -11,6 +11,11 @@ declare module "next-auth" {
       image?: string | null;
       revenueSharePct?: string;
     };
+    impersonatedBy?: {
+      id: string;
+      name?: string | null;
+      email?: string | null;
+    };
   }
 }
 

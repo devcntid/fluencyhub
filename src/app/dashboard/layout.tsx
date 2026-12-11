@@ -64,6 +64,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <Suspense fallback={<div className="min-h-screen bg-[#FBF6F1]">Loading...</div>}>
       <DashboardChrome
         user={user}
+        impersonatedBy={session?.impersonatedBy}
         unlockedExamCourseIds={unlockedExamCourseIds}
         offlineCourseIds={offlineCourseIds}
         liveZoomCourseIds={liveZoomCourseIds}

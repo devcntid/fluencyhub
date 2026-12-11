@@ -510,10 +510,47 @@ export function UserAdminTable({
                     </td>
 
                     {/* AKSI (Never cut off!) */}
-                    <td className="py-3.5 whitespace-nowrap min-w-[210px]">
+                    <td className="py-3.5 whitespace-nowrap min-w-[285px]">
                       <div className="flex items-center gap-1.5">
                         {!u.deletedAt && (
                           <>
+                            {currentUserId !== u.id && (
+                              <button
+                                type="button"
+                                title={`Masuk ke panel ${u.name} (${u.role})`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-[#0B2559] bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-lg transition cursor-pointer shadow-2xs"
+                                disabled={busy}
+                                onClick={async () => {
+                                  setBusy(true);
+                                  try {
+                                    const res = await fetch("/api/admin/impersonate", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ userId: u.id }),
+                                    });
+                                    const json = (await res.json().catch(() => ({}))) as {
+                                      redirectTo?: string;
+                                      error?: string;
+                                    };
+                                    if (!res.ok) {
+                                      toast.error(json.error || "Gagal masuk ke panel pengguna.");
+                                      setBusy(false);
+                                      return;
+                                    }
+                                    window.location.href = json.redirectTo || "/dashboard";
+                                  } catch {
+                                    toast.error("Gagal menghubungi server.");
+                                    setBusy(false);
+                                  }
+                                }}
+                              >
+                                <svg className="w-3 h-3 text-[#C2530A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                                Masuk
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer shadow-2xs"

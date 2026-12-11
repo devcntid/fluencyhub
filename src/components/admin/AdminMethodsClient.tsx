@@ -9,16 +9,24 @@ import { AdminDataGrid } from "./AdminDataGrid";
 export function AdminMethodsClient({ initialMethods }: { initialMethods: PaymentMethod[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Partial<PaymentMethod>>({});
   const [saving, setSaving] = useState(false);
 
-  const filtered = initialMethods.filter(
-    (m) =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
-      m.code.toLowerCase().includes(search.toLowerCase()) ||
-      m.provider.toLowerCase().includes(search.toLowerCase())
-  );
+  const activeCount = initialMethods.filter((m) => m.isActive).length;
+  const inactiveCount = initialMethods.length - activeCount;
+
+  const filtered = initialMethods.filter((m) => {
+    if (statusFilter === "active" && !m.isActive) return false;
+    if (statusFilter === "inactive" && m.isActive) return false;
+    const q = search.toLowerCase();
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.code.toLowerCase().includes(q) ||
+      m.provider.toLowerCase().includes(q)
+    );
+  });
 
   const startEdit = (m: PaymentMethod) => {
     setEditingId(m.id);
@@ -66,15 +74,52 @@ export function AdminMethodsClient({ initialMethods }: { initialMethods: Payment
 
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-2xl font-extrabold">Payment methods</h1>
-        <input
-          type="text"
-          placeholder="Cari metode pembayaran..."
-          className="rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-1 text-xs font-bold shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className={`cursor-pointer rounded-md px-3 py-1.5 transition ${
+                statusFilter === "all"
+                  ? "bg-[#0B2559] text-white shadow-2xs"
+                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+              }`}
+            >
+              Semua ({initialMethods.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("active")}
+              className={`cursor-pointer rounded-md px-3 py-1.5 transition ${
+                statusFilter === "active"
+                  ? "bg-emerald-600 text-white shadow-2xs"
+                  : "text-zinc-600 hover:bg-emerald-50 hover:text-emerald-700"
+              }`}
+            >
+              Active ({activeCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("inactive")}
+              className={`cursor-pointer rounded-md px-3 py-1.5 transition ${
+                statusFilter === "inactive"
+                  ? "bg-zinc-700 text-white shadow-2xs"
+                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+              }`}
+            >
+              Inactive ({inactiveCount})
+            </button>
+          </div>
+          <input
+            type="text"
+            placeholder="Cari metode pembayaran..."
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </div>
 
       <AdminDataGrid
